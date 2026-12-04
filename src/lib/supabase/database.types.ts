@@ -135,6 +135,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"google_calendar_links": {
+                  Row: {
+                    "app_url": string,"calendar_id": string | null,"created_at": string,"google_email": string,"last_error": string | null,"last_synced_at": string | null,"refresh_token_encrypted": string,"status": string,"updated_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "app_url": string,"calendar_id"?: string | null,"created_at"?: string,"google_email": string,"last_error"?: string | null,"last_synced_at"?: string | null,"refresh_token_encrypted": string,"status"?: string,"updated_at"?: string,"user_id": string
+                  }
+                  Update: {
+                    "app_url"?: string,"calendar_id"?: string | null,"created_at"?: string,"google_email"?: string,"last_error"?: string | null,"last_synced_at"?: string | null,"refresh_token_encrypted"?: string,"status"?: string,"updated_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "google_calendar_links_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: true
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"groups": {
                   Row: {
                     "created_at": string,"description": string,"id": string,"name": string,"owner_id": string,"updated_at": string
@@ -426,6 +446,9 @@ isOneToOne: false
 { Args: { "p_token_hash": string }; Returns: {
               "already_member": boolean,"group_id": string,"group_name": string,"member_count": number,"status": string
             }[]
+                           },
+"google_calendar_users_in_group":
+{ Args: { "p_group_id": string }; Returns: string[]
                            },
 "group_id_from_topic":
 { Args: { "p_topic": string }; Returns: string
