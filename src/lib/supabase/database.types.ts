@@ -360,6 +360,11 @@ isOneToOne: false
             "can_manage_event":
 { Args: { "p_event_id": string }; Returns: boolean
                            },
+"claim_push_targets":
+{ Args: { "p_rule_id": string,"p_send_at": string }; Returns: {
+              "auth": string,"body": string,"channel_id": string,"endpoint": string,"link": string,"p256dh": string,"reminder_id": string,"title": string
+            }[]
+                           },
 "create_event":
 { Args: { "p_deadline_at": string,"p_description": string,"p_group_id": string,"p_offsets": (number)[],"p_title": string }; Returns: string
                            },
@@ -426,8 +431,14 @@ isOneToOne: false
 "rate_limit_check":
 { Args: { "p_key": string,"p_limit": number,"p_window_seconds": number }; Returns: boolean
                            },
+"record_push_results":
+{ Args: { "p_dead_channels": (string)[],"p_no_device": (string)[],"p_sent": (string)[] }; Returns: undefined
+                           },
 "reminder_offset_label":
 { Args: { "p_minutes": number }; Returns: string
+                           },
+"save_push_subscription":
+{ Args: { "p_auth": string,"p_device_label": string,"p_endpoint": string,"p_old_endpoint"?: string,"p_p256dh": string,"p_turn_on"?: boolean }; Returns: string
                            },
 "send_nudge":
 { Args: { "p_event_id": string,"p_to_user": string }; Returns: string

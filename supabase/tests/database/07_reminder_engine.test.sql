@@ -79,12 +79,13 @@ select results_eq(
   $$ values ('delivered'::text, 2, 1) $$,
   'delivers to the 2 pending members and skips the one already done');
 select results_eq(
-  $$ select user_id::text, title, body, link from public.notifications order by user_id $$,
+  $$ select user_id::text, title, body, link from public.notifications where event_id = 'e000000a-0000-0000-0000-00000000000a' order by user_id $$,
   $$ values ('00000000-0000-0000-0000-0000000000a1', 'Submit project', 'Due in 1 day', '/groups/9000000a-0000-0000-0000-00000000000a/events/e000000a-0000-0000-0000-00000000000a'),
             ('00000000-0000-0000-0000-0000000000a2', 'Submit project', 'Due in 1 day', '/groups/9000000a-0000-0000-0000-00000000000a/events/e000000a-0000-0000-0000-00000000000a') $$,
   'in-app notifications have the event title, how far away it is, and an in-app link');
 select results_eq(
-  $$ select user_id::text, status::text, attempt_count, (sent_at is not null) from public.reminders order by user_id $$,
+  $$ select user_id::text, status::text, attempt_count, (sent_at is not null) from public.reminders
+      where rule_id = 'a000000a-0000-0000-0000-00000000000a' and channel = 'in_app' order by user_id $$,
   $$ values ('00000000-0000-0000-0000-0000000000a1', 'sent', 1, true),
             ('00000000-0000-0000-0000-0000000000a2', 'sent', 1, true),
             ('00000000-0000-0000-0000-0000000000a3', 'skipped', 0, false) $$,
@@ -98,7 +99,7 @@ select results_eq(
        (select rule_id from slot where k = 'soon'), (select send_at from slot where k = 'soon')) $$,
   $$ values ('delivered'::text, 0) $$,
   'running the same delivery again (a retry) delivers nothing new');
-select is((select count(*)::int from public.notifications), 2, 'still exactly one notification per person');
+select is((select count(*)::int from public.notifications where event_id = 'e000000a-0000-0000-0000-00000000000a'), 2, 'still exactly one notification per person');
 
 -- A late joiner is included the next time; a failed row is retried exactly once.
 reset role;
