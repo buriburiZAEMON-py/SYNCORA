@@ -49,8 +49,10 @@ jobs:
       # can be rebuilt from the repo alone. Uses the Supabase CLI version pinned in package-lock.json.
       - name: Start a fresh database from migrations
         run: npx supabase db start
-      - name: Run pgTAP tests (schema, signup switch, RLS isolation)
+      - name: Run pgTAP tests (schema, signup switch, RLS, groups and invites)
         run: npx supabase test db
+      - name: Run integration tests (simultaneous invite joins)
+        run: npm run test:integration
 
   secrets:
     name: Secret scan (gitleaks)
