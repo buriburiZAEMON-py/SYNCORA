@@ -137,9 +137,9 @@ isOneToOne: false
                   ]
                 },"invites": {
                   Row: {
-                    "created_at": string,"created_by": string | null,"expires_at": string,"group_id": string,"id": string,"max_uses": number | null,"revoked": boolean,"token_hash": string,"uses": number
+                    "created_at": string,"created_by": string | null,"expires_at": string,"group_id": string,"id": string,"max_uses": number | null,"revoked": boolean,"token_hash": string,"uses": number,"invite_status": string | null
                   }
-                  ComputedFields: never
+                  ComputedFields: "invite_status"
                   Insert: {
                     "created_at"?: string,"created_by"?: string | null,"expires_at": string,"group_id": string,"id"?: string,"max_uses"?: number | null,"revoked"?: boolean,"token_hash": string,"uses"?: number
                   }
@@ -221,6 +221,20 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"rate_limits": {
+                  Row: {
+                    "count": number,"created_at": string,"key": string,"window_start": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "count"?: number,"created_at"?: string,"key": string,"window_start": string
+                  }
+                  Update: {
+                    "count"?: number,"created_at"?: string,"key"?: string,"window_start"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"reminder_rules": {
                   Row: {
                     "created_at": string,"escalation_level": number,"event_id": string,"id": string,"offset_minutes": number
@@ -282,11 +296,29 @@ isOneToOne: false
             "can_manage_event":
 { Args: { "p_event_id": string }; Returns: boolean
                            },
+"create_group":
+{ Args: { "p_description"?: string,"p_name": string }; Returns: {
+              "group_id": string,"status": string
+            }[]
+                           },
+"create_invite":
+{ Args: { "p_expires_in_hours": number,"p_group_id": string,"p_max_uses"?: number,"p_token_hash": string }; Returns: {
+              "invite_id": string,"status": string
+            }[]
+                           },
 "event_group_id":
 { Args: { "p_event_id": string }; Returns: string
                            },
+"get_invite_preview":
+{ Args: { "p_token_hash": string }; Returns: {
+              "already_member": boolean,"group_id": string,"group_name": string,"member_count": number,"status": string
+            }[]
+                           },
 "hook_before_user_created":
 { Args: { "event": Json }; Returns: Json
+                           },
+"invite_status":
+{ Args: { "p_invite": Omit<Database["public"]['Tables']["invites"]['Row'], Database["public"]['Tables']["invites"]['ComputedFields']> }; Returns: string
                            },
 "is_group_admin":
 { Args: { "p_group_id": string }; Returns: boolean
@@ -299,6 +331,14 @@ isOneToOne: false
                            },
 "is_valid_timezone":
 { Args: { "tz": string }; Returns: boolean
+                           },
+"join_group_with_invite":
+{ Args: { "p_token_hash": string }; Returns: {
+              "group_id": string,"status": string
+            }[]
+                           },
+"rate_limit_check":
+{ Args: { "p_key": string,"p_limit": number,"p_window_seconds": number }; Returns: boolean
                            },
 "shares_group_with":
 { Args: { "p_user_id": string }; Returns: boolean
