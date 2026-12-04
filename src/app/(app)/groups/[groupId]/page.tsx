@@ -1,16 +1,27 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { DateTime } from "luxon";
 import { notFound, redirect } from "next/navigation";
 
 import { ConfirmSubmitButton } from "@/components/confirm-submit-button";
+import { EventForm } from "@/components/events/event-form";
+import { EventList } from "@/components/events/event-list";
 import { getCurrentUser } from "@/lib/auth/current-user";
-import { canLeaveGroup, canManageInvites, canRemoveMember } from "@/lib/groups/permissions";
+import {
+  canChangeRole,
+  canLeaveGroup,
+  canManageInvites,
+  canRemoveMember,
+} from "@/lib/groups/permissions";
 import { inviteState } from "@/lib/invites/status";
+import { getMyTimezone } from "@/lib/profiles/queries";
+import { LOCAL_INPUT_FORMAT } from "@/lib/time/deadline";
 import { formatRelative } from "@/lib/time/format";
+import { DEFAULT_REMINDER_OFFSETS } from "@/lib/validation/events";
 import { uuidSchema } from "@/lib/validation/groups";
 
 import { leaveGroup, removeMember } from "../actions";
-import { revokeInvite } from "./actions";
+import { createEvent, revokeInvite, setMemberRole } from "./actions";
 import { CreateInviteForm } from "./create-invite-form";
 
 export const metadata: Metadata = { title: "Group · SYNCORA" };
@@ -26,7 +37,7 @@ const STATE_LABEL = {
 const ERROR_MESSAGES = {
   cannot_leave: "The group owner can't leave the group.",
   cannot_remove: "You can't remove that member.",
-  forbidden: "Only the group owner and admins can do that.",
+  forbidden: "You don't have permission to do that.",
 } as const;
 
 function initials(name: string): string {
@@ -34,7 +45,7 @@ function initials(name: string): string {
   return ((parts[0]?.[0] ?? "?") + (parts[1]?.[0] ?? "")).toUpperCase();
 }
 
-/** 3.2 Group page: members with roles; invite management for owner/admins. */
+/** Group page: deadlines (4.3), members with roles (3.2, 4.6), invites for owner/admins (3.3). */
 export default async function GroupPage({ params, searchParams }: PageProps<"/groups/[groupId]">) {
   const { groupId: rawId } = await params;
   const query = await searchParams;
@@ -73,6 +84,32 @@ export default async function GroupPage({ params, searchParams }: PageProps<"/gr
         .limit(20)
     : { data: null };
 
+  // Events: upcoming soonest first, past most recent first (4.3).
+  const now = DateTime.utc();
+  const nowIso = now.toISO() ?? "";
+  const [timezone, { data: upcoming }, { data: past }] = await Promise.all([
+    getMyTimezone(supabase, user.id),
+    supabase
+      .from("events")
+      .select("id, title, deadline_at")
+      .eq("group_id", group.id)
+      .gte("deadline_at", nowIso)
+      .order("deadline_at", { ascending: true })
+      .limit(100),
+    supabase
+      .from("events")
+      .select("id, title, deadline_at")
+      .eq("group_id", group.id)
+      .lt("deadline_at", nowIso)
+      .order("deadline_at", { ascending: false })
+      .limit(20),
+  ]);
+  const suggestedDeadline = now
+    .setZone(timezone)
+    .plus({ days: 1 })
+    .startOf("hour")
+    .toFormat(LOCAL_INPUT_FORMAT);
+
   const errorKey = Array.isArray(query.error) ? query.error[0] : query.error;
   const errorMessage =
     errorKey && errorKey in ERROR_MESSAGES
@@ -101,8 +138,51 @@ export default async function GroupPage({ params, searchParams }: PageProps<"/gr
       )}
 
       <div className="flex flex-col gap-3">
-        <h2 className="text-lg font-semibold">Deadlines</h2>
-        <p className="text-sm text-zinc-500">Events arrive in the next update.</p>
+        <div className="flex items-baseline justify-between gap-2">
+          <h2 className="text-lg font-semibold">Upcoming deadlines</h2>
+          <span className="text-xs text-zinc-500">Times in {timezone}</span>
+        </div>
+        <EventList
+          groupId={group.id}
+          events={upcoming ?? []}
+          timezone={timezone}
+          nowIso={nowIso}
+          emptyText="No upcoming deadlines. Add one below."
+        />
+        <details className="rounded-lg border border-zinc-200 p-4 dark:border-zinc-800">
+          <summary className="cursor-pointer font-medium">New event</summary>
+          <div className="mt-3">
+            <EventForm
+              action={createEvent}
+              groupId={group.id}
+              timezone={timezone}
+              defaults={{
+                title: "",
+                description: "",
+                deadlineLocal: suggestedDeadline,
+                offsets: DEFAULT_REMINDER_OFFSETS,
+              }}
+              submitLabel="Create event"
+            />
+          </div>
+        </details>
+        {past && past.length > 0 && (
+          <details>
+            <summary className="cursor-pointer text-sm text-zinc-600 dark:text-zinc-400">
+              Past deadlines ({past.length}
+              {past.length === 20 ? "+" : ""})
+            </summary>
+            <div className="mt-2">
+              <EventList
+                groupId={group.id}
+                events={past}
+                timezone={timezone}
+                nowIso={nowIso}
+                emptyText=""
+              />
+            </div>
+          </details>
+        )}
       </div>
 
       <div className="flex flex-col gap-3">
@@ -125,6 +205,23 @@ export default async function GroupPage({ params, searchParams }: PageProps<"/gr
                   {ROLE_LABEL[m.role]} · joined {formatRelative(m.joined_at)}
                 </p>
               </div>
+              {canChangeRole(myRole, m.role) && (
+                <form action={setMemberRole}>
+                  <input type="hidden" name="groupId" value={group.id} />
+                  <input type="hidden" name="userId" value={m.user_id} />
+                  <input
+                    type="hidden"
+                    name="role"
+                    value={m.role === "admin" ? "member" : "admin"}
+                  />
+                  <button
+                    type="submit"
+                    className="rounded-md border border-zinc-300 px-3 py-1 text-sm hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-900"
+                  >
+                    {m.role === "admin" ? "Remove admin" : "Make admin"}
+                  </button>
+                </form>
+              )}
               {canRemoveMember(myRole, m.role, m.user_id === user.id) && (
                 <form action={removeMember}>
                   <input type="hidden" name="groupId" value={group.id} />

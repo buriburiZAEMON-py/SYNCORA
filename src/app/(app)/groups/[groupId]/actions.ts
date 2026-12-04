@@ -11,9 +11,12 @@ import {
   SIGNED_OUT,
 } from "@/lib/actions";
 import { getCurrentUser } from "@/lib/auth/current-user";
-import { canManageInvites } from "@/lib/groups/permissions";
+import { parseEventForm } from "@/lib/events/form";
+import { canChangeRole, canManageInvites } from "@/lib/groups/permissions";
 import { getMyRole } from "@/lib/groups/queries";
 import { generateInviteToken } from "@/lib/invites/token";
+import { getMyTimezone } from "@/lib/profiles/queries";
+import { setRoleSchema } from "@/lib/validation/events";
 import { createInviteSchema, inviteActionSchema } from "@/lib/validation/groups";
 
 /**
@@ -79,6 +82,69 @@ export async function revokeInvite(formData: FormData): Promise<void> {
     .update({ revoked: true })
     .eq("id", inviteId)
     .eq("group_id", groupId);
+
+  revalidatePath(`/groups/${groupId}`);
+  redirect(`/groups/${groupId}`);
+}
+
+/** 4.1 + 4.5 Create an event with its reminder rules (one transaction in the database). */
+export async function createEvent(
+  _prev: ActionResult | null,
+  formData: FormData,
+): Promise<ActionResult> {
+  const { supabase, user } = await getCurrentUser();
+  if (!user) return { ok: false, message: SIGNED_OUT };
+
+  const timezone = await getMyTimezone(supabase, user.id);
+  const input = parseEventForm(formData, timezone, { mode: "create" });
+  if (!input.ok) return input;
+  const { groupId, title, description, deadlineUtc, offsets } = input.data;
+
+  // Any member may create events (RLS checks it again).
+  const role = await getMyRole(supabase, groupId, user.id);
+  if (!role) return { ok: false, message: "You are not a member of this group." };
+
+  const { data: eventId, error } = await supabase.rpc("create_event", {
+    p_group_id: groupId,
+    p_title: title,
+    p_description: description,
+    p_deadline_at: deadlineUtc,
+    p_offsets: offsets,
+  });
+  if (error || !eventId) return { ok: false, message: GENERIC_ERROR };
+
+  revalidatePath(`/groups/${groupId}`);
+  redirect(`/groups/${groupId}/events/${eventId}`);
+}
+
+/** 4.6 Make a member an admin, or an admin a member again. Owner only; unlimited admins. */
+export async function setMemberRole(formData: FormData): Promise<void> {
+  const { supabase, user } = await getCurrentUser();
+  if (!user) redirect("/login");
+
+  const parsed = setRoleSchema.safeParse({
+    groupId: formData.get("groupId"),
+    userId: formData.get("userId"),
+    role: formData.get("role"),
+  });
+  if (!parsed.success) redirect("/groups");
+  const { groupId, userId, role } = parsed.data;
+
+  const [myRole, targetRole] = await Promise.all([
+    getMyRole(supabase, groupId, user.id),
+    getMyRole(supabase, groupId, userId),
+  ]);
+  if (!myRole || !targetRole || !canChangeRole(myRole, targetRole)) {
+    redirect(`/groups/${groupId}?error=forbidden`);
+  }
+
+  // The database function re-checks that the caller is the owner.
+  const { data: status } = await supabase.rpc("set_member_role", {
+    p_group_id: groupId,
+    p_user_id: userId,
+    p_role: role,
+  });
+  if (status !== "updated") redirect(`/groups/${groupId}?error=forbidden`);
 
   revalidatePath(`/groups/${groupId}`);
   redirect(`/groups/${groupId}`);
