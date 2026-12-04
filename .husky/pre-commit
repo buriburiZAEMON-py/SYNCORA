@@ -1,0 +1,9 @@
+# Blocks the commit if the staged changes contain anything that looks like a secret
+# (API keys, tokens, private keys). Runs on every `git commit`.
+if ! command -v gitleaks >/dev/null 2>&1; then
+  echo "pre-commit: gitleaks is not installed, so this commit cannot be scanned for secrets."
+  echo "Install it (see README, 'Secret scanning'), then commit again."
+  exit 1
+fi
+
+gitleaks git --pre-commit --staged --redact --no-banner -v
