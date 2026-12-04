@@ -7,17 +7,17 @@ import { z } from "zod";
  * literally (process.env.NEXT_PUBLIC_X), so each variable is listed by name below
  * instead of passing the whole process.env object.
  *
- * Server-only secrets (service role key, VAPID private key, Inngest keys) must NEVER be
- * added here. They get their own `server-only` module when the phase that needs them starts.
+ * Server-only secrets must NEVER be added here. They live in `env.server.ts`.
  */
 const publicEnvSchema = z.object({
   NEXT_PUBLIC_SUPABASE_URL: z.url(),
-  NEXT_PUBLIC_SUPABASE_ANON_KEY: z.string().min(1),
+  // Supabase "publishable" key (sb_publishable_...). Safe for the browser; RLS protects the data.
+  NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: z.string().min(1),
 });
 
 const parsed = publicEnvSchema.safeParse({
   NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL,
-  NEXT_PUBLIC_SUPABASE_ANON_KEY: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+  NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
 });
 
 if (!parsed.success) {

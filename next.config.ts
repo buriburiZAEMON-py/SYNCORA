@@ -6,8 +6,8 @@ const nextConfig: NextConfig = {
   experimental: {
     agentUpgrade: false,
   },
-  cacheComponents: true,
-  partialPrefetching: true,
+  // cacheComponents / partialPrefetching (template defaults) are off: nearly every SYNCORA
+  // page is per-user and reads auth cookies, so pages render dynamically per request.
   turbopack: {
     rules: {
       "*.css": {
