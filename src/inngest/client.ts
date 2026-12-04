@@ -1,0 +1,33 @@
+import "server-only";
+
+import { eventType, Inngest } from "inngest";
+import { z } from "zod";
+
+/**
+ * Inngest client and the events SYNCORA sends (rules.md §11: ids only, never content).
+ *
+ * Locally, INNGEST_DEV=1 (in .env.local) points the SDK at the Inngest Dev Server. Dev mode
+ * switches OFF request-signature checks, so it must never be on in a deployment: we refuse to
+ * start if it is. Deployed, the SDK reads INNGEST_EVENT_KEY / INNGEST_SIGNING_KEY (server-only)
+ * and verifies every call to /api/inngest with the signing key.
+ */
+if (process.env.VERCEL_ENV && process.env.INNGEST_DEV) {
+  throw new Error("INNGEST_DEV must not be set on a deployment (it disables signature checks).");
+}
+
+export const inngest = new Inngest({ id: "syncora" });
+
+/** An event was created, edited or deleted: cancel its sleeping runs and plan again. */
+export const eventChangedData = z.object({ eventId: z.uuid(), groupId: z.uuid() });
+export const eventChanged = eventType("syncora/event.changed", { schema: eventChangedData });
+
+/** One reminder (rule at send time) to sleep for and then deliver. */
+export const reminderDueData = z.object({
+  eventId: z.uuid(),
+  ruleId: z.uuid(),
+  sendAt: z.iso.datetime({ offset: true }),
+});
+export const reminderDue = eventType("syncora/reminder.due", { schema: reminderDueData });
+
+/** 6.1 connectivity check. */
+export const ping = eventType("syncora/test.ping");
