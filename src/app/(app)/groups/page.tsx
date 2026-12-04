@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { EnablePushCard } from "@/components/pwa/enable-push-card";
 import { getCurrentUser } from "@/lib/auth/current-user";
 
 import { CreateGroupForm } from "./create-group-form";
@@ -28,6 +29,9 @@ export default async function GroupsPage() {
   return (
     <section className="flex flex-col gap-6">
       <h1 className="text-2xl font-semibold">Your groups</h1>
+
+      {/* 7.2 Ask about notifications once reminders matter (you're in a group). */}
+      {groups.length > 0 && <EnablePushCard />}
 
       {groups.length === 0 ? (
         <p className="text-zinc-600 dark:text-zinc-400">

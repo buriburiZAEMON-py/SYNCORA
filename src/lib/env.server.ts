@@ -29,3 +29,28 @@ export function getServerEnv(): z.infer<typeof serverEnvSchema> {
   cached = parsed.data;
   return cached;
 }
+
+/**
+ * Web push secrets (rules.md §12), validated on first use so the rest of the app works
+ * without them. The subject is how push services can contact the sender: an https URL or
+ * mailto: address.
+ */
+const pushEnvSchema = z.object({
+  VAPID_PRIVATE_KEY: z.string().regex(/^[A-Za-z0-9_-]{40,50}$/),
+  VAPID_SUBJECT: z.string().regex(/^(https:\/\/|mailto:)\S+$/),
+});
+
+let cachedPush: z.infer<typeof pushEnvSchema> | undefined;
+
+export function getPushEnv(): z.infer<typeof pushEnvSchema> {
+  if (cachedPush) return cachedPush;
+  const parsed = pushEnvSchema.safeParse({
+    VAPID_PRIVATE_KEY: process.env.VAPID_PRIVATE_KEY,
+    VAPID_SUBJECT: process.env.VAPID_SUBJECT,
+  });
+  if (!parsed.success) {
+    throw new Error(`Invalid or missing web push variables.\n${z.prettifyError(parsed.error)}`);
+  }
+  cachedPush = parsed.data;
+  return cachedPush;
+}
