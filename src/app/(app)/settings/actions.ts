@@ -5,7 +5,12 @@ import { redirect } from "next/navigation";
 
 import { GENERIC_ERROR, RATE_LIMITED, SIGNED_OUT, type ActionResult } from "@/lib/actions";
 import { getCurrentUser } from "@/lib/auth/current-user";
+import { deleteCalendar } from "@/lib/google/calendar-api";
+import { requestGoogleCalendarSync } from "@/lib/google/notify";
+import { revokeToken } from "@/lib/google/oauth";
+import { accessTokenFor } from "@/lib/google/sync";
 import { generateFeedToken } from "@/lib/ics/feed-token";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { deviceIdSchema, deviceToggleSchema } from "@/lib/notify/subscription";
 
 /**
@@ -70,4 +75,41 @@ export async function revokeCalendarFeed(): Promise<void> {
   if (!user) redirect("/login");
   await supabase.rpc("revoke_calendar_feed");
   revalidatePath("/settings");
+}
+
+/**
+ * 8.3 Disconnect Google Calendar: remove SYNCORA's calendar from the user's Google account,
+ * give the access back to Google (revoke), and delete the stored token. Google steps are
+ * best effort (e.g. the user already removed access in Google); the row is always deleted.
+ */
+export async function disconnectGoogleCalendar(): Promise<void> {
+  const { user } = await getCurrentUser();
+  if (!user) redirect("/login");
+
+  const admin = createAdminClient();
+  const { data: link } = await admin
+    .from("google_calendar_links")
+    .select("calendar_id, refresh_token_encrypted")
+    .eq("user_id", user.id)
+    .maybeSingle();
+  if (link) {
+    try {
+      const accessToken = await accessTokenFor(user.id, link.refresh_token_encrypted);
+      if (link.calendar_id) await deleteCalendar(accessToken, link.calendar_id).catch(() => {});
+      await revokeToken(accessToken);
+    } catch {
+      // Access already gone or Google unreachable: nothing more to clean up on Google's side.
+    }
+    await admin.from("google_calendar_links").delete().eq("user_id", user.id);
+  }
+  revalidatePath("/settings");
+  redirect("/settings?calendar=disconnected");
+}
+
+/** 8.3 "Sync now": the same sync that runs after every change. */
+export async function syncGoogleCalendarNow(): Promise<void> {
+  const { user } = await getCurrentUser();
+  if (!user) redirect("/login");
+  await requestGoogleCalendarSync([user.id]);
+  redirect("/settings?calendar=syncing");
 }

@@ -2,17 +2,31 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
 import { CalendarFeedSettings } from "@/components/calendar/calendar-feed-settings";
+import { GoogleCalendarCard } from "@/components/calendar/google-calendar-card";
 import { InstallApp } from "@/components/pwa/install-app";
 import { PushSettings } from "@/components/pwa/push-settings";
 import { getCurrentUser } from "@/lib/auth/current-user";
+import { isGoogleCalendarConfigured } from "@/lib/env.server";
 import { formatRelative } from "@/lib/time/format";
 
-import { createCalendarFeed, removeDevice, revokeCalendarFeed, setDeviceEnabled } from "./actions";
+import {
+  createCalendarFeed,
+  disconnectGoogleCalendar,
+  removeDevice,
+  revokeCalendarFeed,
+  setDeviceEnabled,
+  syncGoogleCalendarNow,
+} from "./actions";
 
 export const metadata: Metadata = { title: "Settings · SYNCORA" };
 
-/** Settings: push per device (7.4), calendar feed (8.2), installing the app. */
-export default async function SettingsPage() {
+/** Settings: push per device (7.4), Google Calendar (8.3), calendar feed (8.2), install. */
+export default async function SettingsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ calendar?: string | string[] }>;
+}) {
+  const { calendar } = await searchParams;
   const { supabase, user } = await getCurrentUser();
   if (!user) redirect("/login");
 
@@ -32,6 +46,14 @@ export default async function SettingsPage() {
     .is("revoked_at", null)
     .maybeSingle();
   if (feedError) throw new Error("Could not load your calendar link.");
+
+  // RLS: only your own connection, and never the token column.
+  const { data: google, error: googleError } = await supabase
+    .from("google_calendar_links")
+    .select("google_email, status, last_synced_at, last_error")
+    .eq("user_id", user.id)
+    .maybeSingle();
+  if (googleError) throw new Error("Could not load your Google Calendar connection.");
 
   const devices = (data ?? []).map((d) => ({
     id: d.id,
@@ -56,6 +78,23 @@ export default async function SettingsPage() {
 
       <section className="flex flex-col gap-3">
         <h2 className="text-lg font-semibold">Calendar</h2>
+        <GoogleCalendarCard
+          configured={isGoogleCalendarConfigured()}
+          link={
+            google
+              ? {
+                  email: google.google_email,
+                  status: google.status === "needs_reconnect" ? "needs_reconnect" : "active",
+                  lastSynced: google.last_synced_at ? formatRelative(google.last_synced_at) : null,
+                  lastError: google.last_error,
+                }
+              : null
+          }
+          result={typeof calendar === "string" ? calendar : null}
+          disconnect={disconnectGoogleCalendar}
+          syncNow={syncGoogleCalendarNow}
+        />
+        <h3 className="mt-2 font-medium">Apple Calendar, Outlook and others</h3>
         <CalendarFeedSettings
           active={
             feed
