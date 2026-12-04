@@ -207,6 +207,38 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"nudges": {
+                  Row: {
+                    "created_at": string,"event_id": string,"from_user": string | null,"id": string,"to_user": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"event_id": string,"from_user"?: string | null,"id"?: string,"to_user": string
+                  }
+                  Update: {
+                    "created_at"?: string,"event_id"?: string,"from_user"?: string | null,"id"?: string,"to_user"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "nudges_event_id_fkey"
+      columns: ["event_id"]
+isOneToOne: false
+      referencedRelation: "events"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "nudges_from_user_fkey"
+      columns: ["from_user"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "nudges_to_user_fkey"
+      columns: ["to_user"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"profiles": {
                   Row: {
                     "avatar_url": string | null,"created_at": string,"display_name": string,"email": string | null,"id": string,"timezone": string,"updated_at": string
@@ -317,6 +349,9 @@ isOneToOne: false
               "already_member": boolean,"group_id": string,"group_name": string,"member_count": number,"status": string
             }[]
                            },
+"group_id_from_topic":
+{ Args: { "p_topic": string }; Returns: string
+                           },
 "hook_before_user_created":
 { Args: { "event": Json }; Returns: Json
                            },
@@ -342,6 +377,9 @@ isOneToOne: false
                            },
 "rate_limit_check":
 { Args: { "p_key": string,"p_limit": number,"p_window_seconds": number }; Returns: boolean
+                           },
+"send_nudge":
+{ Args: { "p_event_id": string,"p_to_user": string }; Returns: string
                            },
 "set_member_role":
 { Args: { "p_group_id": string,"p_role": Database["public"]['Enums']["membership_role"],"p_user_id": string }; Returns: string
