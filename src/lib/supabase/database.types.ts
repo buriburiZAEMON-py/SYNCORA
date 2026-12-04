@@ -296,6 +296,9 @@ isOneToOne: false
             "can_manage_event":
 { Args: { "p_event_id": string }; Returns: boolean
                            },
+"create_event":
+{ Args: { "p_deadline_at": string,"p_description": string,"p_group_id": string,"p_offsets": (number)[],"p_title": string }; Returns: string
+                           },
 "create_group":
 { Args: { "p_description"?: string,"p_name": string }; Returns: {
               "group_id": string,"status": string
@@ -340,8 +343,14 @@ isOneToOne: false
 "rate_limit_check":
 { Args: { "p_key": string,"p_limit": number,"p_window_seconds": number }; Returns: boolean
                            },
+"set_member_role":
+{ Args: { "p_group_id": string,"p_role": Database["public"]['Enums']["membership_role"],"p_user_id": string }; Returns: string
+                           },
 "shares_group_with":
 { Args: { "p_user_id": string }; Returns: boolean
+                           },
+"update_event":
+{ Args: { "p_deadline_at": string,"p_description": string,"p_event_id": string,"p_offsets": (number)[],"p_title": string }; Returns: boolean
                            }
           }
           Enums: {
