@@ -24,25 +24,35 @@ Create a group → add an event with a deadline → share an invite link → fri
 
 ## Run locally
 
-Requires Node.js 20.9+ (LTS recommended) and npm.
+Requires Node.js 24 (LTS), npm, and [Docker Desktop](https://www.docker.com/products/docker-desktop/) (for the local Supabase database).
 
 ```bash
 git clone https://github.com/buriburiZAEMON-py/SYNCORA.git
 cd SYNCORA
 npm install
-cp .env.example .env.local   # then fill in values
-npm run dev                  # http://localhost:3000
+
+# Local Supabase (Postgres + Auth) in Docker. Applies every migration in supabase/migrations.
+cp supabase/.env.example supabase/.env   # add a Google OAuth client to test login
+npm run db:start                         # prints API_URL, PUBLISHABLE_KEY and SECRET_KEY
+
+cp .env.example .env.local               # paste the three values printed above
+npm run dev                              # http://localhost:3000
 ```
 
 ### Useful scripts
 
-| Command                | What it does                     |
-| ---------------------- | -------------------------------- |
-| `npm run dev`          | Start the dev server             |
-| `npm run lint`         | ESLint (fails on any warning)    |
-| `npm run typecheck`    | TypeScript type check            |
-| `npm run format`       | Format all files with Prettier   |
-| `npm run format:check` | Check formatting without writing |
+| Command                | What it does                                         |
+| ---------------------- | ---------------------------------------------------- |
+| `npm run dev`          | Start the dev server                                 |
+| `npm run lint`         | ESLint (fails on any warning)                        |
+| `npm run typecheck`    | TypeScript type check                                |
+| `npm test`             | Unit tests (Vitest)                                  |
+| `npm run format`       | Format all files with Prettier                       |
+| `npm run format:check` | Check formatting without writing                     |
+| `npm run db:start`     | Start the local Supabase stack                       |
+| `npm run db:reset`     | Rebuild the local database from migrations           |
+| `npm run db:test`      | Database tests (pgTAP): schema, signup switch, RLS   |
+| `npm run db:types`     | Regenerate TypeScript types from the database schema |
 
 ## Secret scanning
 
