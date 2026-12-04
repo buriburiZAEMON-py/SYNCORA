@@ -1,6 +1,7 @@
 import { cron } from "inngest";
 
 import { eventChanged, inngest, reminderDue, reminderDueData } from "@/inngest/client";
+import { sendReminderPushes } from "@/lib/notify/push";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 /**
@@ -8,7 +9,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
  *
  *  plan-event-reminders   an event changed: plan its reminders due within 25 days
  *  plan-upcoming          daily cron: plan reminders that just entered the 25-day window
- *  deliver-reminder       sleep until send time, then deliver in ONE database transaction
+ *  deliver-reminder       sleep until send time, deliver in-app in ONE database transaction,
+ *                         then send web push (Phase 7) in its own retried step
  *
  * Inngest Free allows a run to last 30 days in total (sleep included), so no run is started
  * for a reminder more than 25 days away. Planning is find -> start runs -> mark: a crash in
@@ -95,7 +97,7 @@ export const deliverReminder = inngest.createFunction(
   async ({ event, step }) => {
     await step.sleepUntil("wait-until-send-time", event.data.sendAt);
 
-    return step.run("deliver", async () => {
+    const delivered = await step.run("deliver", async () => {
       const { data, error } = await createAdminClient().rpc("deliver_reminder_slot", {
         p_event_id: event.data.eventId,
         p_rule_id: event.data.ruleId,
@@ -109,6 +111,14 @@ export const deliverReminder = inngest.createFunction(
         skipped: row?.skipped ?? 0,
       };
     });
+    if (delivered.status !== "delivered") return delivered;
+
+    // 7.3 Then the push to everyone who got it in-app and has push on (re-checked inside).
+    // A separate step: a push failure retries only the pushes, never the in-app delivery.
+    const push = await step.run("send-push", () =>
+      sendReminderPushes(event.data.ruleId, event.data.sendAt),
+    );
+    return { ...delivered, push };
   },
 );
 

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
+import { LogoutButton } from "@/components/pwa/logout-button";
 import { createClient } from "@/lib/supabase/server";
 
 import { signOut } from "./actions";
@@ -42,14 +43,13 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
               </span>
             ) : null}
           </Link>
-          <form action={signOut}>
-            <button
-              type="submit"
-              className="rounded-md px-3 py-1.5 text-sm text-zinc-700 hover:bg-zinc-100 focus-visible:outline-2 dark:text-zinc-300 dark:hover:bg-zinc-900"
-            >
-              Log out
-            </button>
-          </form>
+          <Link
+            href="/settings"
+            className="rounded-md px-3 py-1.5 text-sm text-zinc-700 hover:bg-zinc-100 focus-visible:outline-2 dark:text-zinc-300 dark:hover:bg-zinc-900"
+          >
+            Settings
+          </Link>
+          <LogoutButton action={signOut} />
         </nav>
       </header>
       <main className="mx-auto w-full max-w-2xl flex-1 p-4">{children}</main>
