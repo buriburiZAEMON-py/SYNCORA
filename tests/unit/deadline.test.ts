@@ -78,10 +78,15 @@ describe("two users in different timezones see the same deadline differently (4.
 describe("formatCountdown", () => {
   const now = DateTime.fromISO("2026-12-04T12:00:00Z", { zone: "utc" });
   it.each([
-    ["2026-12-07T16:30:00Z", "3d 4h left"],
-    ["2026-12-04T14:15:00Z", "2h 15m left"],
-    ["2026-12-04T12:15:00Z", "15m left"],
-    ["2026-12-04T12:00:30Z", "Due now"],
+    ["2026-12-07T16:30:00Z", "3d 4h 30m 0s left"],
+    ["2026-12-04T14:15:00Z", "0d 2h 15m 0s left"],
+    // A "15 minutes before" reminder fires exactly here.
+    ["2026-12-04T12:15:00Z", "0d 0h 15m 0s left"],
+    ["2026-12-04T12:14:59Z", "0d 0h 14m 59s left"],
+    ["2026-12-04T12:00:30Z", "0d 0h 0m 30s left"],
+    ["2026-12-04T12:00:00.500Z", "0d 0h 0m 0s left"],
+    ["2026-12-04T12:00:00Z", "Ended just now"],
+    ["2026-12-04T11:59:30Z", "Ended just now"],
     ["2026-12-02T12:00:00Z", "Ended 2 days ago"],
   ])("%s -> %s", (deadline, text) => {
     expect(formatCountdown(deadline, now)).toBe(text);
