@@ -6,6 +6,7 @@ import { notFound, redirect } from "next/navigation";
 import { ConfirmSubmitButton } from "@/components/confirm-submit-button";
 import { EventForm } from "@/components/events/event-form";
 import { EventList } from "@/components/events/event-list";
+import { LiveGroupRefresh } from "@/components/live-group-refresh";
 import { getCurrentUser } from "@/lib/auth/current-user";
 import {
   canChangeRole,
@@ -91,14 +92,14 @@ export default async function GroupPage({ params, searchParams }: PageProps<"/gr
     getMyTimezone(supabase, user.id),
     supabase
       .from("events")
-      .select("id, title, deadline_at")
+      .select("id, title, deadline_at, completions(user_id)")
       .eq("group_id", group.id)
       .gte("deadline_at", nowIso)
       .order("deadline_at", { ascending: true })
       .limit(100),
     supabase
       .from("events")
-      .select("id, title, deadline_at")
+      .select("id, title, deadline_at, completions(user_id)")
       .eq("group_id", group.id)
       .lt("deadline_at", nowIso)
       .order("deadline_at", { ascending: false })
@@ -118,6 +119,7 @@ export default async function GroupPage({ params, searchParams }: PageProps<"/gr
 
   return (
     <section className="flex flex-col gap-8">
+      <LiveGroupRefresh groupId={group.id} />
       <div>
         <Link href="/groups" className="text-sm text-zinc-500 hover:underline">
           ← All groups
@@ -147,6 +149,8 @@ export default async function GroupPage({ params, searchParams }: PageProps<"/gr
           events={upcoming ?? []}
           timezone={timezone}
           nowIso={nowIso}
+          memberCount={members.length}
+          meId={user.id}
           emptyText="No upcoming deadlines. Add one below."
         />
         <details className="rounded-lg border border-zinc-200 p-4 dark:border-zinc-800">
@@ -178,6 +182,8 @@ export default async function GroupPage({ params, searchParams }: PageProps<"/gr
                 events={past}
                 timezone={timezone}
                 nowIso={nowIso}
+                memberCount={members.length}
+                meId={user.id}
                 emptyText=""
               />
             </div>

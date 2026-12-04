@@ -9,7 +9,7 @@ import { parseEventForm } from "@/lib/events/form";
 import { canManageEvent } from "@/lib/groups/permissions";
 import { getMyRole } from "@/lib/groups/queries";
 import { getMyTimezone } from "@/lib/profiles/queries";
-import { eventActionSchema } from "@/lib/validation/events";
+import { assignSchema, eventActionSchema, nudgeSchema } from "@/lib/validation/events";
 
 const NOT_ALLOWED = "Only the event's creator and group admins can change this event.";
 
@@ -92,4 +92,122 @@ export async function deleteEvent(formData: FormData): Promise<void> {
 
   revalidatePath(`/groups/${groupId}`);
   redirect(`/groups/${groupId}`);
+}
+
+function eventIds(formData: FormData) {
+  return eventActionSchema.safeParse({
+    groupId: formData.get("groupId"),
+    eventId: formData.get("eventId"),
+  });
+}
+
+/** 5.1 Mark yourself done. The user id comes from the session, never from the form. */
+export async function markDone(formData: FormData): Promise<void> {
+  const { supabase, user } = await getCurrentUser();
+  if (!user) redirect("/login");
+  const ids = eventIds(formData);
+  if (!ids.success) redirect("/groups");
+  const { groupId, eventId } = ids.data;
+
+  // RLS: only for yourself, only in your own groups. Pressing twice is harmless.
+  await supabase
+    .from("completions")
+    .upsert(
+      { event_id: eventId, user_id: user.id },
+      { onConflict: "event_id,user_id", ignoreDuplicates: true },
+    );
+
+  revalidatePath(`/groups/${groupId}`);
+  redirect(`/groups/${groupId}/events/${eventId}`);
+}
+
+/** 5.1 Undo your own done mark. */
+export async function undoDone(formData: FormData): Promise<void> {
+  const { supabase, user } = await getCurrentUser();
+  if (!user) redirect("/login");
+  const ids = eventIds(formData);
+  if (!ids.success) redirect("/groups");
+  const { groupId, eventId } = ids.data;
+
+  await supabase.from("completions").delete().eq("event_id", eventId).eq("user_id", user.id);
+
+  revalidatePath(`/groups/${groupId}`);
+  redirect(`/groups/${groupId}/events/${eventId}`);
+}
+
+/** 5.3 Nudge a pending member. Limits are enforced in the database function. */
+export async function sendNudge(formData: FormData): Promise<void> {
+  const { supabase, user } = await getCurrentUser();
+  if (!user) redirect("/login");
+  const parsed = nudgeSchema.safeParse({
+    groupId: formData.get("groupId"),
+    eventId: formData.get("eventId"),
+    userId: formData.get("userId"),
+  });
+  if (!parsed.success) redirect("/groups");
+  const { groupId, eventId, userId } = parsed.data;
+
+  const role = await getMyRole(supabase, groupId, user.id);
+  if (!role) redirect("/groups");
+
+  const { data: status } = await supabase.rpc("send_nudge", {
+    p_event_id: eventId,
+    p_to_user: userId,
+  });
+  const known = ["sent", "too_soon", "already_done", "closed", "rate_limited"];
+  const notice = status && known.includes(status) ? status : "error";
+  redirect(`/groups/${groupId}/events/${eventId}?nudge=${notice}`);
+}
+
+/** 5.4 Assign a member (creator or admins only). Re-assigning updates the note. */
+export async function assignMember(formData: FormData): Promise<void> {
+  const { supabase, user } = await getCurrentUser();
+  if (!user) redirect("/login");
+  const parsed = assignSchema.safeParse({
+    groupId: formData.get("groupId"),
+    eventId: formData.get("eventId"),
+    userId: formData.get("userId"),
+    note: formData.get("note") ?? "",
+  });
+  if (!parsed.success) redirect("/groups");
+  const { groupId, eventId, userId, note } = parsed.data;
+
+  const { event, allowed } = await loadForManage(supabase, user.id, groupId, eventId);
+  if (!event || !allowed) redirect(`/groups/${groupId}/events/${eventId}?error=forbidden`);
+
+  // RLS also checks that the person is a member of this group.
+  const { error } = await supabase
+    .from("event_assignments")
+    .insert({ event_id: eventId, user_id: userId, note });
+  if (error?.code === "23505") {
+    await supabase
+      .from("event_assignments")
+      .update({ note })
+      .eq("event_id", eventId)
+      .eq("user_id", userId);
+  }
+
+  revalidatePath(`/groups/${groupId}/events/${eventId}`);
+  redirect(`/groups/${groupId}/events/${eventId}`);
+}
+
+/** 5.4 Remove an assignment (creator or admins only). */
+export async function unassignMember(formData: FormData): Promise<void> {
+  const { supabase, user } = await getCurrentUser();
+  if (!user) redirect("/login");
+  const parsed = nudgeSchema.safeParse({
+    groupId: formData.get("groupId"),
+    eventId: formData.get("eventId"),
+    userId: formData.get("userId"),
+  });
+  if (!parsed.success) redirect("/groups");
+  const { groupId, eventId, userId } = parsed.data;
+
+  const { event, allowed } = await loadForManage(supabase, user.id, groupId, eventId);
+  if (!event || !allowed) redirect(`/groups/${groupId}/events/${eventId}?error=forbidden`);
+
+  await supabase.from("event_assignments").delete().eq("event_id", eventId).eq("user_id", userId);
+
+  revalidatePath(`/groups/${groupId}/events/${eventId}`);
+  redirect(`/groups/${groupId}/events/${eventId}`);
 }
