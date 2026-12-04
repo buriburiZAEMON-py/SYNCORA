@@ -1,0 +1,15 @@
+node_modules
+.next
+out
+build
+coverage
+package-lock.json
+next-env.d.ts
+LICENSE
+
+# owner's local-only files
+prd.md
+architecture.md
+rules.md
+phases.md
+sketches
