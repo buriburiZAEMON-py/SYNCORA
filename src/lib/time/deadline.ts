@@ -53,9 +53,10 @@ export function formatInZone(iso: string, zone: string): string {
 }
 
 /**
- * Countdown text, always with every unit: "3d 4h 15m 42s left", "0d 0h 14m 59s left",
- * "Ended just now", "Ended 2 days ago". Seconds are rounded down, so at exactly 15 minutes
- * before the deadline (when a "15 minutes before" reminder fires) it reads "0d 0h 15m 0s left".
+ * Countdown text. Leading zero units are left out: "3d 4h 15m 42s left", "2h 0m 5s left",
+ * "14m 59s left", "42s left"; then "Ended just now", "Ended 2 days ago". Seconds are rounded
+ * down, so at exactly 15 minutes before the deadline (when a "15 minutes before" reminder
+ * fires) it reads "15m 0s left".
  */
 export function formatCountdown(deadlineIso: string, now: DateTime = DateTime.utc()): string {
   const deadline = DateTime.fromISO(deadlineIso, { zone: "utc" });
@@ -69,7 +70,10 @@ export function formatCountdown(deadlineIso: string, now: DateTime = DateTime.ut
   const hours = Math.floor((totalSeconds % 86400) / 3600);
   const minutes = Math.floor((totalSeconds % 3600) / 60);
   const seconds = totalSeconds % 60;
-  return `${days}d ${hours}h ${minutes}m ${seconds}s left`;
+  if (days > 0) return `${days}d ${hours}h ${minutes}m ${seconds}s left`;
+  if (hours > 0) return `${hours}h ${minutes}m ${seconds}s left`;
+  if (minutes > 0) return `${minutes}m ${seconds}s left`;
+  return `${seconds}s left`;
 }
 
 /** "3 days before", "2 hours before", "1 week before", "At the deadline". */
