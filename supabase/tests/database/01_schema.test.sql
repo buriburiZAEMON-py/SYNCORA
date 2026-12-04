@@ -33,8 +33,8 @@ select is(
 );
 
 select col_is_unique(
-  'public', 'reminders', array['event_id', 'user_id', 'rule_id', 'channel'],
-  'a reminder can exist only once per event, user, rule and channel'
+  'public', 'reminders', array['event_id', 'user_id', 'rule_id', 'send_at', 'channel'],
+  'a reminder can exist only once per event, user, rule, send time and channel (rules.md 5)'
 );
 
 select ok(public.is_valid_timezone('Asia/Kolkata'), 'IANA timezone names are accepted');

@@ -207,6 +207,38 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"notifications": {
+                  Row: {
+                    "body": string,"created_at": string,"event_id": string | null,"id": string,"kind": string,"link": string | null,"read_at": string | null,"reminder_id": string | null,"title": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "body"?: string,"created_at"?: string,"event_id"?: string | null,"id"?: string,"kind": string,"link"?: string | null,"read_at"?: string | null,"reminder_id"?: string | null,"title": string,"user_id": string
+                  }
+                  Update: {
+                    "body"?: string,"created_at"?: string,"event_id"?: string | null,"id"?: string,"kind"?: string,"link"?: string | null,"read_at"?: string | null,"reminder_id"?: string | null,"title"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "notifications_event_id_fkey"
+      columns: ["event_id"]
+isOneToOne: false
+      referencedRelation: "events"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "notifications_reminder_id_fkey"
+      columns: ["reminder_id"]
+isOneToOne: true
+      referencedRelation: "reminders"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "notifications_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"nudges": {
                   Row: {
                     "created_at": string,"event_id": string,"from_user": string | null,"id": string,"to_user": string
@@ -269,14 +301,14 @@ isOneToOne: false
                   ]
                 },"reminder_rules": {
                   Row: {
-                    "created_at": string,"escalation_level": number,"event_id": string,"id": string,"offset_minutes": number
+                    "created_at": string,"escalation_level": number,"event_id": string,"id": string,"offset_minutes": number,"scheduled_send_at": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"escalation_level"?: number,"event_id": string,"id"?: string,"offset_minutes": number
+                    "created_at"?: string,"escalation_level"?: number,"event_id": string,"id"?: string,"offset_minutes": number,"scheduled_send_at"?: string | null
                   }
                   Update: {
-                    "created_at"?: string,"escalation_level"?: number,"event_id"?: string,"id"?: string,"offset_minutes"?: number
+                    "created_at"?: string,"escalation_level"?: number,"event_id"?: string,"id"?: string,"offset_minutes"?: number,"scheduled_send_at"?: string | null
                   }
                   Relationships: [
                     {
@@ -341,8 +373,21 @@ isOneToOne: false
               "invite_id": string,"status": string
             }[]
                            },
+"deliver_reminder_slot":
+{ Args: { "p_event_id": string,"p_rule_id": string,"p_send_at": string }; Returns: {
+              "delivered": number,"skipped": number,"status": string
+            }[]
+                           },
+"due_reminder_slots":
+{ Args: { "p_event_id": string,"p_horizon_seconds": number }; Returns: {
+              "event_id": string,"rule_id": string,"send_at": string
+            }[]
+                           },
 "event_group_id":
 { Args: { "p_event_id": string }; Returns: string
+                           },
+"fail_reminder_slot":
+{ Args: { "p_error": string,"p_rule_id": string,"p_send_at": string }; Returns: number
                            },
 "get_invite_preview":
 { Args: { "p_token_hash": string }; Returns: {
@@ -375,8 +420,14 @@ isOneToOne: false
               "group_id": string,"status": string
             }[]
                            },
+"mark_reminder_slots_scheduled":
+{ Args: { "p_rule_ids": (string)[],"p_send_ats": (string)[] }; Returns: number
+                           },
 "rate_limit_check":
 { Args: { "p_key": string,"p_limit": number,"p_window_seconds": number }; Returns: boolean
+                           },
+"reminder_offset_label":
+{ Args: { "p_minutes": number }; Returns: string
                            },
 "send_nudge":
 { Args: { "p_event_id": string,"p_to_user": string }; Returns: string
