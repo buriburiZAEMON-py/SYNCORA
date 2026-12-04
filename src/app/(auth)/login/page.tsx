@@ -37,6 +37,11 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
           Never miss an important date, together.
         </p>
       </div>
+      {next.startsWith("/join/") && !errorMessage && (
+        <p className="w-full rounded-lg border border-zinc-200 p-3 text-sm dark:border-zinc-800">
+          Log in to join the group you were invited to.
+        </p>
+      )}
       {errorMessage && (
         <p
           role="alert"
