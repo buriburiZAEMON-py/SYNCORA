@@ -48,3 +48,18 @@ export const setRoleSchema = z.object({
   userId: uuidSchema,
   role: z.enum(["admin", "member"]),
 });
+
+/** 5.3 Nudge one member about one event. */
+export const nudgeSchema = z.object({
+  groupId: uuidSchema,
+  eventId: uuidSchema,
+  userId: uuidSchema,
+});
+
+/** 5.4 Assign a member (optional short note, e.g. "registers the team"). */
+export const assignSchema = z.object({
+  groupId: uuidSchema,
+  eventId: uuidSchema,
+  userId: uuidSchema,
+  note: z.string().trim().max(200, "Notes can be at most 200 characters.").default(""),
+});
