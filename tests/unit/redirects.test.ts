@@ -29,6 +29,12 @@ describe("isPublicPath", () => {
     expect(isPublicPath("/auth/callback")).toBe(true);
   });
 
+  it("allows the Inngest endpoint (signed server-to-server calls) and nothing else under /api", () => {
+    expect(isPublicPath("/api/inngest")).toBe(true);
+    expect(isPublicPath("/api/inngestx")).toBe(false);
+    expect(isPublicPath("/api/push")).toBe(false);
+  });
+
   it("protects everything else", () => {
     expect(isPublicPath("/")).toBe(false);
     expect(isPublicPath("/groups")).toBe(false);

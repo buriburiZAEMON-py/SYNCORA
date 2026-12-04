@@ -6,8 +6,11 @@
 /** Where signed-in users land by default. */
 export const DEFAULT_AFTER_LOGIN = "/groups";
 
-/** Paths anyone may open without being logged in. Everything else requires login. */
-const PUBLIC_PATHS = ["/login", "/auth/callback"];
+/**
+ * Paths anyone may open without being logged in. Everything else requires login.
+ * /api/inngest is called server-to-server by Inngest and verified by its signing key.
+ */
+const PUBLIC_PATHS = ["/login", "/auth/callback", "/api/inngest"];
 
 export function isPublicPath(pathname: string): boolean {
   return PUBLIC_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));

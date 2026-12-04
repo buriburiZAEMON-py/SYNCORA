@@ -9,6 +9,7 @@ import { parseEventForm } from "@/lib/events/form";
 import { canManageEvent } from "@/lib/groups/permissions";
 import { getMyRole } from "@/lib/groups/queries";
 import { getMyTimezone } from "@/lib/profiles/queries";
+import { notifyEventChanged } from "@/lib/reminders/notify";
 import { assignSchema, eventActionSchema, nudgeSchema } from "@/lib/validation/events";
 
 const NOT_ALLOWED = "Only the event's creator and group admins can change this event.";
@@ -68,6 +69,8 @@ export async function updateEvent(
   if (error) return { ok: false, message: GENERIC_ERROR };
   if (!updated) return { ok: false, message: NOT_ALLOWED };
 
+  // 6.6 Cancel the old reminder runs and plan the new schedule.
+  await notifyEventChanged(eventId, groupId);
   revalidatePath(`/groups/${groupId}`);
   revalidatePath(`/groups/${groupId}/events/${eventId}`);
   redirect(`/groups/${groupId}/events/${eventId}`);
@@ -89,6 +92,8 @@ export async function deleteEvent(formData: FormData): Promise<void> {
   if (!event || !allowed) redirect(`/groups/${groupId}/events/${eventId}?error=forbidden`);
 
   await supabase.from("events").delete().eq("id", eventId).eq("group_id", groupId);
+  // Cancels its sleeping reminder runs (they would also find the event gone and do nothing).
+  await notifyEventChanged(eventId, groupId);
 
   revalidatePath(`/groups/${groupId}`);
   redirect(`/groups/${groupId}`);

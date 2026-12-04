@@ -16,6 +16,7 @@ import { canChangeRole, canManageInvites } from "@/lib/groups/permissions";
 import { getMyRole } from "@/lib/groups/queries";
 import { generateInviteToken } from "@/lib/invites/token";
 import { getMyTimezone } from "@/lib/profiles/queries";
+import { notifyEventChanged } from "@/lib/reminders/notify";
 import { setRoleSchema } from "@/lib/validation/events";
 import { createInviteSchema, inviteActionSchema } from "@/lib/validation/groups";
 
@@ -113,6 +114,8 @@ export async function createEvent(
   });
   if (error || !eventId) return { ok: false, message: GENERIC_ERROR };
 
+  // 6.2 Plan the reminders (ids only).
+  await notifyEventChanged(eventId, groupId);
   revalidatePath(`/groups/${groupId}`);
   redirect(`/groups/${groupId}/events/${eventId}`);
 }
