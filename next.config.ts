@@ -3,6 +3,8 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   // Do not auto-generate AGENTS.md (AI-agent instructions) in this repository.
   agentRules: false,
+  // Hide the floating "N" developer badge in `npm run dev` (owner request). Production never shows it.
+  devIndicators: false,
   experimental: {
     agentUpgrade: false,
   },
