@@ -1,0 +1,936 @@
+/*
+ * Login page, look A ("Street Glass").
+ * Two parts:
+ *   1. The intro (plays once per page load): a flashlight sweeps a dark wall,
+ *      the letters of SYNCORA charge up like glow paint, then the word glides
+ *      into the login card's title (the move is measured in intro-reveal.tsx).
+ *   2. The street story behind the card (6 s loop that never visibly restarts).
+ * Everything is CSS so it paints before JavaScript loads. People who ask their
+ * device for reduced motion get the plain page (bottom of this file).
+ */
+
+/* ---------- page ---------- */
+.page {
+  position: relative;
+  flex: 1;
+  min-height: 100dvh;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 50% 30%, #24242d 0%, #131317 60%, #09090b 100%);
+  color: #f2f2f5;
+  font-family: var(--font-space-grotesk), system-ui, sans-serif;
+  color-scheme: dark;
+}
+.grain {
+  position: absolute;
+  inset: 0;
+  opacity: 0.08;
+  mix-blend-mode: overlay;
+  pointer-events: none;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+}
+.glow {
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+}
+.glowLime {
+  right: 4%;
+  top: 40px;
+  width: 480px;
+  height: 480px;
+  background: #c6ff3d;
+  opacity: 0.2;
+  filter: blur(110px);
+  animation: drift1 14s ease-in-out infinite alternate;
+}
+.glowPink {
+  left: 3%;
+  top: 160px;
+  width: 420px;
+  height: 420px;
+  background: #ff4fa3;
+  opacity: 0.18;
+  filter: blur(120px);
+  animation: drift2 18s ease-in-out infinite alternate;
+}
+@keyframes drift1 {
+  to {
+    transform: translate(-160px, 90px) scale(1.15);
+  }
+}
+@keyframes drift2 {
+  to {
+    transform: translate(180px, -70px) scale(0.9);
+  }
+}
+
+.glass {
+  background: rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+}
+
+/* ---------- login card ---------- */
+.cardWrap {
+  position: relative;
+  z-index: 10;
+  width: min(420px, calc(100% - 32px));
+  margin: clamp(32px, 11vh, 90px) auto 0;
+}
+@media (min-height: 900px) {
+  .cardWrap {
+    margin-top: 16vh;
+  }
+}
+.card {
+  border-radius: 26px;
+  padding: 38px clamp(20px, 6vw, 36px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  text-align: center;
+  background: rgba(20, 20, 26, 0.6);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5);
+}
+.wordmark {
+  margin: 0;
+  font-family: var(--font-syne), system-ui, sans-serif;
+  font-weight: 800;
+  font-size: clamp(2.25rem, 9vw, 2.803rem); /* 44.85px on desktop */
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  color: #ffffff;
+  text-shadow: 0 0 22px rgba(198, 255, 61, 0.25);
+  white-space: nowrap;
+}
+.dot {
+  color: #c6ff3d;
+}
+.tagline {
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.5;
+  color: #c9c9d3;
+}
+.note {
+  margin: 0;
+  width: 100%;
+  border-radius: 14px;
+  padding: 10px 12px;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.noteInfo {
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: #e8e8ec;
+}
+.noteWarn {
+  border: 1px solid rgba(255, 178, 61, 0.6);
+  background: rgba(255, 178, 61, 0.12);
+  color: #ffe2b8;
+}
+.small {
+  margin: 0;
+  font-size: 13px;
+  color: #9a9aa6;
+}
+
+/* ---------- floating chips ---------- */
+.chips {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.chip {
+  position: absolute;
+  display: none;
+}
+@media (min-width: 1024px) {
+  .chip {
+    display: block;
+  }
+}
+.chipBody {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  border-radius: 14px;
+  font-size: 15px;
+  white-space: nowrap;
+  animation: float 7s ease-in-out infinite;
+}
+.chipTick {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #c6ff3d;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.chipSticker {
+  padding: 8px 14px;
+  border-radius: 10px;
+  background: #ff4fa3;
+  color: #141418;
+  font-family: var(--font-permanent-marker), cursive;
+  font-size: 18px;
+  animation: float 7s ease-in-out infinite;
+}
+.chipFar {
+  filter: blur(1.5px);
+  opacity: 0.45;
+}
+.chipFar .chipBody {
+  padding: 8px 12px;
+  border-radius: 12px;
+  font-size: 13px;
+}
+@keyframes float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-16px);
+  }
+}
+
+/* ---------- street story ---------- */
+.street {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 400px;
+  pointer-events: none;
+}
+@media (max-height: 720px) {
+  .street {
+    transform: scale(0.8);
+    transform-origin: bottom left;
+    width: 125%;
+  }
+}
+.abs {
+  position: absolute;
+}
+.sky {
+  left: 0;
+  top: 0;
+  height: 120px;
+  display: flex;
+  opacity: 0.9;
+  animation: slide960 24s linear infinite;
+}
+.wall {
+  left: 0;
+  right: 0;
+  top: 100px;
+  height: 270px;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+  background-size: 96px 48px;
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 45%);
+  mask-image: linear-gradient(to bottom, transparent, #000 45%);
+  animation: wall 6s linear infinite;
+}
+@keyframes wall {
+  to {
+    background-position: -480px 0;
+  }
+}
+.tags {
+  left: 0;
+  top: 160px;
+  height: 160px;
+  font-family: var(--font-permanent-marker), cursive;
+  white-space: nowrap;
+  animation: slide480 6s linear infinite;
+}
+.tagCrew {
+  position: absolute;
+  top: 10px;
+  font-size: 64px;
+  color: #c6ff3d;
+  opacity: 0.17;
+  transform: rotate(-6deg);
+}
+.tagDue {
+  position: absolute;
+  top: 70px;
+  font-size: 34px;
+  color: #ff4fa3;
+  opacity: 0.17;
+  transform: rotate(4deg);
+}
+.lamps {
+  left: 0;
+  top: 148px;
+  height: 222px;
+  animation: slide960 12s linear infinite;
+}
+.lamp {
+  position: absolute;
+  top: 0;
+  width: 160px;
+  height: 222px;
+}
+.lampPost {
+  position: absolute;
+  left: 76px;
+  top: 0;
+  width: 6px;
+  height: 222px;
+  background: #26262e;
+}
+.lampArm {
+  position: absolute;
+  left: 52px;
+  top: 0;
+  width: 34px;
+  height: 8px;
+  border-radius: 4px;
+  background: #26262e;
+}
+.lampBulb {
+  position: absolute;
+  left: 46px;
+  top: 6px;
+  width: 14px;
+  height: 6px;
+  border-radius: 3px;
+  background: #fff3c4;
+  box-shadow: 0 0 18px 6px rgba(255, 236, 170, 0.6);
+}
+.lampCone {
+  position: absolute;
+  left: -10px;
+  top: 10px;
+  width: 126px;
+  height: 210px;
+  background: radial-gradient(ellipse at 50% 0%, rgba(255, 236, 170, 0.16), transparent 70%);
+  clip-path: polygon(44% 0, 56% 0, 100% 100%, 0 100%);
+}
+.ground {
+  left: 0;
+  right: 0;
+  top: 370px;
+  height: 30px;
+  background: #08080a;
+  border-top: 2px solid rgba(255, 255, 255, 0.18);
+}
+@keyframes slide480 {
+  to {
+    transform: translateX(-480px);
+  }
+}
+@keyframes slide960 {
+  to {
+    transform: translateX(-960px);
+  }
+}
+
+/* the sprayed ticks travel away with the wall (80 px/s) */
+.tick {
+  left: 335px;
+  top: 120px;
+  animation: carry 6s linear infinite;
+}
+.tick2 {
+  left: 190px;
+  top: 160px;
+  animation: carry2 6s linear infinite;
+}
+@keyframes carry {
+  0%,
+  33% {
+    opacity: 0;
+    transform: translateX(0);
+  }
+  34% {
+    opacity: 1;
+    transform: translateX(-5px);
+  }
+  85% {
+    opacity: 1;
+    transform: translateX(-250px);
+  }
+  96%,
+  100% {
+    opacity: 0;
+    transform: translateX(-302px);
+  }
+}
+@keyframes carry2 {
+  0%,
+  64% {
+    opacity: 0;
+    transform: translateX(0);
+  }
+  65% {
+    opacity: 1;
+    transform: translateX(-5px);
+  }
+  92% {
+    opacity: 1;
+    transform: translateX(-134px);
+  }
+  98%,
+  100% {
+    opacity: 0;
+    transform: translateX(-163px);
+  }
+}
+.draw {
+  stroke-dasharray: 170;
+  animation: draw 6s ease-out infinite;
+}
+.draw2 {
+  stroke-dasharray: 140;
+  animation: draw2 6s ease-out infinite;
+}
+@keyframes draw {
+  0%,
+  35% {
+    stroke-dashoffset: 170;
+  }
+  46%,
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes draw2 {
+  0%,
+  66% {
+    stroke-dashoffset: 140;
+  }
+  77%,
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* stick figures */
+.walker {
+  left: 250px;
+  top: 202px;
+}
+.sam {
+  left: 120px;
+  top: 227px;
+  animation: hop 6s ease-out infinite;
+}
+.bob {
+  animation: bob 0.375s ease-in-out infinite alternate;
+}
+@keyframes bob {
+  to {
+    transform: translateY(-4px);
+  }
+}
+@keyframes hop {
+  0%,
+  59% {
+    transform: none;
+  }
+  61% {
+    transform: translateY(-26px);
+  }
+  63%,
+  100% {
+    transform: none;
+  }
+}
+.legA,
+.legB {
+  transform-origin: 40px 86px;
+}
+.armA,
+.armB,
+.raise,
+.raise2 {
+  transform-origin: 41px 46px;
+}
+.legA,
+.armB {
+  animation: walkA 0.75s ease-in-out infinite;
+}
+.legB,
+.armA {
+  animation: walkB 0.75s ease-in-out infinite;
+}
+.late {
+  animation-delay: -0.3s;
+}
+@keyframes walkA {
+  0%,
+  100% {
+    transform: rotate(24deg);
+  }
+  50% {
+    transform: rotate(-24deg);
+  }
+}
+@keyframes walkB {
+  0%,
+  100% {
+    transform: rotate(-24deg);
+  }
+  50% {
+    transform: rotate(24deg);
+  }
+}
+.raise {
+  animation: raise 6s ease-in-out infinite;
+}
+.raise2 {
+  animation: raise2 6s ease-in-out infinite;
+}
+@keyframes raise {
+  0%,
+  31% {
+    transform: rotate(0);
+  }
+  35%,
+  46% {
+    transform: rotate(-130deg);
+  }
+  50%,
+  100% {
+    transform: rotate(0);
+  }
+}
+@keyframes raise2 {
+  0%,
+  63% {
+    transform: rotate(0);
+  }
+  66%,
+  76% {
+    transform: rotate(-130deg);
+  }
+  79%,
+  100% {
+    transform: rotate(0);
+  }
+}
+.mist {
+  animation: mist 6s linear infinite;
+}
+.mist2 {
+  animation: mist2 6s linear infinite;
+}
+@keyframes mist {
+  0%,
+  35% {
+    opacity: 0;
+  }
+  36%,
+  46% {
+    opacity: 0.85;
+  }
+  48%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes mist2 {
+  0%,
+  66% {
+    opacity: 0;
+  }
+  67%,
+  76% {
+    opacity: 0.85;
+  }
+  78%,
+  100% {
+    opacity: 0;
+  }
+}
+
+/* paper planes: the reminder arrives, then a nudge flies to Sam */
+.plane1,
+.plane2 {
+  left: 0;
+  top: 0;
+  offset-rotate: auto;
+}
+.plane1 {
+  offset-path: path("M1150 -170 C 900 -280, 600 120, 300 190");
+  animation: plane1 6s ease-in-out infinite;
+}
+.plane2 {
+  offset-path: path("M320 200 C 300 100, 190 100, 170 210");
+  animation: plane2 6s ease-in-out infinite;
+}
+@keyframes plane1 {
+  0% {
+    offset-distance: 0%;
+    opacity: 0;
+  }
+  1% {
+    opacity: 1;
+  }
+  8% {
+    offset-distance: 100%;
+    opacity: 1;
+  }
+  9%,
+  100% {
+    offset-distance: 100%;
+    opacity: 0;
+  }
+}
+@keyframes plane2 {
+  0%,
+  50% {
+    offset-distance: 0%;
+    opacity: 0;
+  }
+  51% {
+    opacity: 1;
+  }
+  59% {
+    offset-distance: 100%;
+    opacity: 1;
+  }
+  60%,
+  100% {
+    offset-distance: 100%;
+    opacity: 0;
+  }
+}
+
+/* what happens to them */
+.bubble {
+  position: absolute;
+  padding: 10px 14px;
+  border-radius: 14px;
+  font-size: 14px;
+  white-space: nowrap;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.b1 {
+  left: 170px;
+  top: 70px;
+  animation: b1 6s ease-out infinite;
+}
+.b2 {
+  left: 190px;
+  top: 70px;
+  font-weight: 700;
+  background: #c6ff3d;
+  color: #141418;
+  animation: b2 6s ease-out infinite;
+}
+.b3 {
+  left: 40px;
+  top: 105px;
+  font-weight: 700;
+  background: #ff4fa3;
+  color: #141418;
+  animation: b3 6s ease-out infinite;
+}
+@keyframes b1 {
+  0%,
+  8% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.9);
+  }
+  10% {
+    opacity: 1;
+    transform: none;
+  }
+  12% {
+    transform: rotate(-3deg);
+  }
+  14% {
+    transform: rotate(3deg);
+  }
+  16%,
+  29% {
+    opacity: 1;
+    transform: none;
+  }
+  32%,
+  100% {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+@keyframes b2 {
+  0%,
+  46% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.9);
+  }
+  48%,
+  57% {
+    opacity: 1;
+    transform: none;
+  }
+  60%,
+  100% {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+@keyframes b3 {
+  0%,
+  79% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.9);
+  }
+  81%,
+  94% {
+    opacity: 1;
+    transform: none;
+  }
+  97%,
+  100% {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+
+/* ---------- intro (once per page load, 7.2 s) ---------- */
+.curtain {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: #060608;
+  pointer-events: none;
+  animation: curtain 7.2s linear both;
+}
+@keyframes curtain {
+  0%,
+  76.7% {
+    opacity: 1;
+    visibility: visible;
+  }
+  96.7% {
+    opacity: 0;
+    visibility: visible;
+  }
+  100% {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+.lit {
+  position: absolute;
+  inset: 0;
+  background-color: rgba(255, 246, 220, 0.13);
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.07) 2px, transparent 2px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.07) 2px, transparent 2px);
+  background-size: 96px 48px;
+  -webkit-mask-image: radial-gradient(circle, #000 0, #000 22%, transparent 62%);
+  mask-image: radial-gradient(circle, #000 0, #000 22%, transparent 62%);
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  animation: beam 7.2s ease-in-out both;
+}
+@keyframes beam {
+  0%,
+  5% {
+    opacity: 0;
+    mask-size: 440px 440px;
+    mask-position: calc(11.7vw - 220px) calc(52.5vh - 220px);
+  }
+  5.8% {
+    opacity: 0.7;
+  }
+  6.7% {
+    opacity: 0.1;
+  }
+  7.7% {
+    opacity: 1;
+    mask-position: calc(11.7vw - 220px) calc(52.5vh - 220px);
+  }
+  20% {
+    mask-position: calc(31.25vw - 220px) calc(47.5vh - 220px);
+  }
+  33.3% {
+    mask-position: calc(48.4vw - 220px) calc(53.75vh - 220px);
+  }
+  46.7% {
+    mask-position: calc(67.2vw - 220px) calc(48.1vh - 220px);
+  }
+  56.7% {
+    opacity: 1;
+    mask-size: 440px 440px;
+    mask-position: calc(85.9vw - 220px) calc(51.25vh - 220px);
+  }
+  63.3% {
+    opacity: 0.6;
+    mask-size: 300vmax 300vmax;
+    mask-position: calc(50vw - 150vmax) calc(50vh - 150vmax);
+  }
+  70%,
+  100% {
+    opacity: 0;
+    mask-size: 300vmax 300vmax;
+    mask-position: calc(50vw - 150vmax) calc(50vh - 150vmax);
+  }
+}
+.flash {
+  position: absolute;
+  inset: 0;
+  background: #ffffff;
+  opacity: 0;
+  animation: flash 7.2s ease-out both;
+}
+@keyframes flash {
+  0%,
+  60% {
+    opacity: 0;
+  }
+  62.5% {
+    opacity: 0.22;
+  }
+  68.3%,
+  100% {
+    opacity: 0;
+  }
+}
+.introWord {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+.glide {
+  font-family: var(--font-syne), system-ui, sans-serif;
+  font-weight: 800;
+  font-size: clamp(1.75rem, 9vw, 7.3125rem); /* 117px on desktop, fits a phone */
+  line-height: 1;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  transform-origin: 50% 50%;
+  animation: glide 7.2s cubic-bezier(0.65, 0, 0.25, 1) both;
+}
+@keyframes glide {
+  0%,
+  76.7% {
+    transform: none;
+    opacity: 1;
+  }
+  95% {
+    transform: translate(var(--glide-dx, 0px), var(--glide-dy, -30vh)) scale(var(--glide-s, 0.38));
+    opacity: 1;
+  }
+  100% {
+    transform: translate(var(--glide-dx, 0px), var(--glide-dy, -30vh)) scale(var(--glide-s, 0.38));
+    opacity: 0;
+  }
+}
+.charge {
+  color: #34343c;
+  animation: charge 7.2s ease-out both;
+}
+@keyframes charge {
+  0%,
+  14.2% {
+    color: #34343c;
+    text-shadow: none;
+  }
+  15.8% {
+    color: #ffffff;
+    text-shadow:
+      0 0 30px #c6ff3d,
+      0 0 70px #c6ff3d;
+  }
+  21.7%,
+  100% {
+    color: #f4f4f6;
+    text-shadow: 0 0 16px #c6ff3d;
+  }
+}
+.introDot {
+  display: inline-block;
+  color: #c6ff3d;
+  animation: introDot 7.2s ease-out both;
+}
+@keyframes introDot {
+  0%,
+  60% {
+    transform: scale(0);
+  }
+  65% {
+    transform: scale(1.5);
+  }
+  70%,
+  100% {
+    transform: scale(1);
+  }
+}
+/* While the intro plays, the card and chips wait, then grow out of the word. */
+/* Opacity and blur only: a transform here would move the title the word aims at. */
+.introCard {
+  animation: introCard 7.2s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes introCard {
+  0%,
+  83.3% {
+    opacity: 0;
+    filter: blur(10px);
+  }
+  96.7%,
+  100% {
+    opacity: 1;
+    filter: none;
+  }
+}
+.introMark {
+  animation: introMark 7.2s linear both;
+}
+@keyframes introMark {
+  0%,
+  97.5% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+.introChips {
+  animation: introChips 8s ease-out both;
+}
+@keyframes introChips {
+  0%,
+  85.5% {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+  99%,
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ---------- reduced motion: the plain page, no intro, nothing moving ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .page *,
+  .page *::before,
+  .page *::after {
+    animation: none !important;
+  }
+  .curtain,
+  .introWord,
+  .story {
+    display: none;
+  }
+}
