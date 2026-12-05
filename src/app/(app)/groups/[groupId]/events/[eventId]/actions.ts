@@ -11,6 +11,8 @@ import { getMyRole } from "@/lib/groups/queries";
 import { getMyTimezone } from "@/lib/profiles/queries";
 import { requestGoogleCalendarSync } from "@/lib/google/notify";
 import { notifyEventChanged } from "@/lib/reminders/notify";
+import { snoozeOptionSchema } from "@/lib/reminders/snooze";
+import { snoozeForUser } from "@/lib/reminders/snooze-server";
 import { assignSchema, eventActionSchema, nudgeSchema } from "@/lib/validation/events";
 
 const NOT_ALLOWED = "Only the event's creator and group admins can change this event.";
@@ -66,6 +68,9 @@ export async function updateEvent(
     p_description: input.data.description,
     p_deadline_at: input.data.deadlineUtc,
     p_offsets: input.data.offsets,
+    // null category = none (the database default clears it).
+    ...(input.data.category ? { p_category: input.data.category } : {}),
+    p_escalate: input.data.escalate,
   });
   if (error) return { ok: false, message: GENERIC_ERROR };
   if (!updated) return { ok: false, message: NOT_ALLOWED };
@@ -219,4 +224,33 @@ export async function unassignMember(formData: FormData): Promise<void> {
 
   revalidatePath(`/groups/${groupId}/events/${eventId}`);
   redirect(`/groups/${groupId}/events/${eventId}`);
+}
+
+/** 9.3 Snooze this event's reminders (1 hour, 3 hours or tomorrow 9 AM). */
+export async function snoozeReminders(formData: FormData): Promise<void> {
+  const { supabase, user } = await getCurrentUser();
+  if (!user) redirect("/login");
+  const ids = eventIds(formData);
+  const option = snoozeOptionSchema.safeParse(formData.get("option"));
+  if (!ids.success || !option.success) redirect("/groups");
+  const { groupId, eventId } = ids.data;
+
+  const status = await snoozeForUser(supabase, user.id, eventId, option.data);
+  const back =
+    formData.get("back") === "notifications"
+      ? "/notifications"
+      : `/groups/${groupId}/events/${eventId}`;
+  redirect(`${back}?snooze=${status}`);
+}
+
+/** 9.3 Cancel your snooze: reminders go back to normal (the waiting run finds nothing). */
+export async function cancelSnooze(formData: FormData): Promise<void> {
+  const { supabase, user } = await getCurrentUser();
+  if (!user) redirect("/login");
+  const ids = eventIds(formData);
+  if (!ids.success) redirect("/groups");
+  const { groupId, eventId } = ids.data;
+
+  await supabase.from("snoozes").delete().eq("user_id", user.id).eq("event_id", eventId);
+  redirect(`/groups/${groupId}/events/${eventId}?snooze=cancelled`);
 }

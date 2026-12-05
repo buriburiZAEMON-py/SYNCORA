@@ -10,7 +10,12 @@ import { describe, expect, it } from "vitest";
  */
 type Listener = (event: Record<string, unknown>) => void;
 
-function loadWorker(windows: { url: string; navigated?: string; focused?: boolean }[] = []) {
+type FetchFn = (url: string, init: Record<string, unknown>) => Promise<unknown>;
+
+function loadWorker(
+  windows: { url: string; navigated?: string; focused?: boolean }[] = [],
+  fetchFn: FetchFn = () => Promise.reject(new Error("offline")),
+) {
   const listeners = new Map<string, Listener>();
   const shown: { title: string; options: Record<string, unknown> }[] = [];
   const opened: string[] = [];
@@ -47,7 +52,7 @@ function loadWorker(windows: { url: string; navigated?: string; focused?: boolea
     },
   };
   const code = readFileSync(join(process.cwd(), "public/sw.js"), "utf8");
-  runInNewContext(code, { self, URL, JSON, fetch: () => Promise.reject(new Error("offline")) });
+  runInNewContext(code, { self, URL, JSON, fetch: fetchFn });
 
   async function fire(type: string, event: Record<string, unknown>) {
     let work: Promise<unknown> = Promise.resolve();
@@ -132,5 +137,79 @@ describe("service worker: tapping a notification (7.3)", () => {
     await sw.fire("notificationclick", click("/groups/g/events/e"));
     expect(sw.windows[0]?.navigated).toBeUndefined();
     expect(sw.opened).toEqual(["https://syncora.example/groups/g/events/e"]);
+  });
+});
+
+const G = "11111111-2222-4333-8444-555555555555";
+const E = "66666666-7777-4888-8999-aaaaaaaaaaaa";
+const eventUrl = `/groups/${G}/events/${E}`;
+
+describe("service worker: escalated reminders (9.2)", () => {
+  it("keeps an urgent reminder on screen and alerts again", async () => {
+    const sw = loadWorker();
+    await sw.fire(
+      "push",
+      pushEvent({ title: "x", url: eventUrl, tag: "reminder-1", urgent: true }),
+    );
+    expect(sw.shown[0]?.options.requireInteraction).toBe(true);
+    expect(sw.shown[0]?.options.renotify).toBe(true);
+  });
+  it("a normal reminder is not sticky", async () => {
+    const sw = loadWorker();
+    await sw.fire("push", pushEvent({ title: "x", url: eventUrl, tag: "reminder-1" }));
+    expect(sw.shown[0]?.options.requireInteraction).toBeUndefined();
+  });
+  it("only a real true counts as urgent", async () => {
+    const sw = loadWorker();
+    await sw.fire("push", pushEvent({ title: "x", url: eventUrl, urgent: "true" }));
+    expect(sw.shown[0]?.options.requireInteraction).toBeUndefined();
+  });
+});
+
+describe("service worker: snooze button (9.3)", () => {
+  it("offers Snooze 3 hours on reminders about an event", async () => {
+    const sw = loadWorker();
+    await sw.fire("push", pushEvent({ title: "x", url: eventUrl }));
+    expect(sw.shown[0]?.options.actions).toEqual([
+      { action: "snooze-3h", title: "Snooze 3 hours" },
+    ]);
+  });
+  it("no snooze button on other notifications (e.g. the weekly summary)", async () => {
+    const sw = loadWorker();
+    await sw.fire("push", pushEvent({ title: "x", url: "/notifications" }));
+    expect(sw.shown[0]?.options.actions).toBeUndefined();
+  });
+
+  const snoozeClick = (url: string) => ({
+    action: "snooze-3h",
+    notification: { data: { url }, close: () => undefined },
+  });
+
+  it("snoozes on the server (same origin, only ids) and confirms", async () => {
+    const calls: { url: string; init: Record<string, unknown> }[] = [];
+    const sw = loadWorker([], (url, init) => {
+      calls.push({ url, init });
+      return Promise.resolve({ json: () => Promise.resolve({ status: "snoozed" }) });
+    });
+    await sw.fire("notificationclick", snoozeClick(eventUrl));
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.url).toBe("/api/snooze");
+    expect(calls[0]?.init.credentials).toBe("same-origin");
+    expect(JSON.parse(String(calls[0]?.init.body))).toEqual({ eventId: E, option: "3h" });
+    expect(sw.shown[0]?.title).toBe("Snoozed for 3 hours");
+    expect(sw.opened).toEqual([]);
+  });
+  it("if snoozing fails, opens the event instead", async () => {
+    const sw = loadWorker([], () =>
+      Promise.resolve({ json: () => Promise.resolve({ status: "invalid_time" }) }),
+    );
+    await sw.fire("notificationclick", snoozeClick(eventUrl));
+    expect(sw.shown).toEqual([]);
+    expect(sw.opened).toEqual([`https://syncora.example${eventUrl}`]);
+  });
+  it("offline: opens the event instead", async () => {
+    const sw = loadWorker();
+    await sw.fire("notificationclick", snoozeClick(eventUrl));
+    expect(sw.opened).toEqual([`https://syncora.example${eventUrl}`]);
   });
 });

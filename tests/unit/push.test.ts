@@ -104,7 +104,7 @@ describe("push message (7.3)", () => {
         title: "Submit report",
         body: "Due in 15 minutes",
         link: "/groups/g1/events/e1",
-        reminderId,
+        tag: `reminder-${reminderId}`,
       }),
     ).toEqual({
       title: "Submit report",
@@ -126,7 +126,7 @@ describe("push message (7.3)", () => {
       title: "t".repeat(500),
       body: "b".repeat(900),
       link: "/",
-      reminderId,
+      tag: `reminder-${reminderId}`,
     });
     expect(m.title).toHaveLength(120);
     expect(m.body).toHaveLength(240);
