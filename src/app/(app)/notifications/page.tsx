@@ -42,10 +42,10 @@ export default async function NotificationsPage({
       .limit(50),
   ]);
   if (error) throw new Error("Could not load reminders.");
-  // 9A Update notifications disappear once their event is over (then the purge deletes them).
+  // Anything about an event disappears once its deadline passes (the cleanup job then deletes it).
   const nowIso = new Date().toISOString();
   const items = (notifications ?? []).filter(
-    (n) => n.kind !== "update" || (n.events?.deadline_at ?? "") > nowIso,
+    (n) => !n.event_id || (n.events?.deadline_at ?? "") > nowIso,
   );
   const unread = items.filter((n) => !n.read_at).length;
 

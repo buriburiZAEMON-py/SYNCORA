@@ -1,6 +1,6 @@
 import { cron } from "inngest";
 
-import { inngest, updatePosted } from "@/inngest/client";
+import { googleCalendarSync, inngest, updatePosted } from "@/inngest/client";
 import { sendNotificationPush } from "@/lib/notify/push";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -41,17 +41,26 @@ export const notifyEventUpdate = inngest.createFunction(
 );
 
 /**
- * 9A.5 Every hour: permanently delete the updates (with their replies, reactions and
- * notifications) of every event whose deadline has passed. Pages already hide them.
+ * Every 10 minutes: permanently delete every event whose deadline has passed, with everything
+ * about it (who's done, reminders, notifications, updates, replies, reactions, nudges,
+ * snoozes; owner decision 2026-12-05). Pages already hide ended events, so nobody sees one in
+ * between. Members with Google Calendar connected are resynced so it disappears there too.
  */
-export const purgeEventUpdates = inngest.createFunction(
-  { id: "purge-event-updates", triggers: [cron("TZ=UTC 5 * * * *")], retries: 4 },
-  async ({ step }) =>
-    step.run("purge", async () => {
-      const { data, error } = await createAdminClient().rpc("purge_ended_event_updates");
-      if (error) throw new Error(`purge_ended_event_updates failed (${error.code})`);
-      return { deleted: data ?? 0 };
-    }),
+export const purgeEndedEvents = inngest.createFunction(
+  { id: "purge-ended-events", triggers: [cron("TZ=UTC */10 * * * *")], retries: 4 },
+  async ({ step }) => {
+    const userIds = await step.run("purge", async () => {
+      const { data, error } = await createAdminClient().rpc("purge_ended_events");
+      if (error) throw new Error(`purge_ended_events failed (${error.code})`);
+      return (data ?? []).map((r) => r.user_id);
+    });
+    if (userIds.length === 0) return { resynced: 0 };
+    await step.sendEvent(
+      "resync-google-calendars",
+      userIds.map((userId) => googleCalendarSync.create({ userId })),
+    );
+    return { resynced: userIds.length };
+  },
 );
 
-export const eventUpdateFunctions = [notifyEventUpdate, purgeEventUpdates];
+export const eventUpdateFunctions = [notifyEventUpdate, purgeEndedEvents];

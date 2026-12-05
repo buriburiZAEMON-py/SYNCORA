@@ -11,9 +11,10 @@ import { Avatar } from "@/components/ui/avatar";
 import { getCurrentUser } from "@/lib/auth/current-user";
 import {
   canChangeRole,
-  canLeaveGroup,
+  canDeleteGroup,
   canManageInvites,
   canRemoveMember,
+  leaveKind,
 } from "@/lib/groups/permissions";
 import { inviteState } from "@/lib/invites/status";
 import { avatarFor } from "@/lib/profiles/avatars";
@@ -23,9 +24,10 @@ import { formatRelative } from "@/lib/time/format";
 import { DEFAULT_REMINDER_OFFSETS } from "@/lib/validation/events";
 import { uuidSchema } from "@/lib/validation/groups";
 
-import { leaveGroup, removeMember } from "../actions";
+import { deleteGroup, leaveGroup, removeMember, transferOwnershipAndLeave } from "../actions";
 import { createEvent, revokeInvite, setMemberRole } from "./actions";
 import { CreateInviteForm } from "./create-invite-form";
+import { GroupActions } from "./group-actions";
 
 export const metadata: Metadata = { title: "Group · SYNCORA" };
 
@@ -39,9 +41,22 @@ const STATE_LABEL = {
   revoked: "Revoked",
 } as const;
 const ERROR_MESSAGES = {
-  cannot_leave: "The group owner can't leave the group.",
   cannot_remove: "You can't remove that member.",
   forbidden: "You don't have permission to do that.",
+  needs_new_owner: "Pick a new owner before you leave.",
+  pick_owner: "Pick who becomes the new owner.",
+  name_mismatch: "The name didn't match, so the group was not deleted.",
+  leave_failed: "Couldn't leave the group. Please try again.",
+  transfer_failed: "Couldn't hand over the group. Please try again.",
+  delete_failed: "Couldn't delete the group. Please try again.",
+  event_ended: "That event has ended, so it was removed with everything in it.",
+} as const;
+/** After these errors the matching dialog opens again. */
+const REOPEN = {
+  needs_new_owner: "leave",
+  pick_owner: "leave",
+  transfer_failed: "leave",
+  name_mismatch: "delete",
 } as const;
 
 /** Group page: deadlines (4.3), members with roles (3.2, 4.6), invites for owner/admins (3.3). */
@@ -87,25 +102,19 @@ export default async function GroupPage({ params, searchParams }: PageProps<"/gr
         .limit(20)
     : { data: null };
 
-  // Events: upcoming soonest first, past most recent first (4.3).
+  // Events: upcoming only, soonest first. Ended events are deleted (owner decision 2026-12-05);
+  // until the cleanup job runs they are simply not shown.
   const now = DateTime.utc();
   const nowIso = now.toISO() ?? "";
-  const [timezone, { data: upcoming }, { data: past }] = await Promise.all([
+  const [timezone, { data: upcoming }] = await Promise.all([
     getMyTimezone(supabase, user.id),
     supabase
       .from("events")
       .select("id, title, deadline_at, category, completions(user_id)")
       .eq("group_id", group.id)
-      .gte("deadline_at", nowIso)
+      .gt("deadline_at", nowIso)
       .order("deadline_at", { ascending: true })
       .limit(100),
-    supabase
-      .from("events")
-      .select("id, title, deadline_at, category, completions(user_id)")
-      .eq("group_id", group.id)
-      .lt("deadline_at", nowIso)
-      .order("deadline_at", { ascending: false })
-      .limit(20),
   ]);
   const suggestedDeadline = now
     .setZone(timezone)
@@ -118,7 +127,11 @@ export default async function GroupPage({ params, searchParams }: PageProps<"/gr
     errorKey && errorKey in ERROR_MESSAGES
       ? ERROR_MESSAGES[errorKey as keyof typeof ERROR_MESSAGES]
       : null;
+  const reopen = errorKey && errorKey in REOPEN ? REOPEN[errorKey as keyof typeof REOPEN] : null;
   const openNewEvent = query.new === "1";
+  const ownerCandidates = members
+    .filter((m) => m.user_id !== user.id)
+    .map((m) => ({ id: m.user_id, name: m.name, role: ROLE_LABEL[m.role], avatar: m.avatar }));
 
   return (
     <section className="flex flex-col gap-6">
@@ -222,25 +235,6 @@ export default async function GroupPage({ params, searchParams }: PageProps<"/gr
               />
             </div>
           </details>
-          {past && past.length > 0 && (
-            <details className="mt-2">
-              <summary className="cursor-pointer text-sm text-zinc-400 hover:text-white">
-                Past deadlines ({past.length}
-                {past.length === 20 ? "+" : ""})
-              </summary>
-              <div className="mt-3">
-                <EventList
-                  groupId={group.id}
-                  events={past}
-                  timezone={timezone}
-                  nowIso={nowIso}
-                  memberCount={members.length}
-                  meId={user.id}
-                  emptyText=""
-                />
-              </div>
-            </details>
-          )}
         </div>
 
         <aside className="flex min-w-0 flex-[1_1_18rem] flex-col gap-5">
@@ -351,16 +345,16 @@ export default async function GroupPage({ params, searchParams }: PageProps<"/gr
             </section>
           )}
 
-          {canLeaveGroup(myRole) && (
-            <form action={leaveGroup}>
-              <input type="hidden" name="groupId" value={group.id} />
-              <ConfirmSubmitButton
-                confirmMessage={`Leave ${group.name}? You'll need a new invite to rejoin.`}
-              >
-                Leave group
-              </ConfirmSubmitButton>
-            </form>
-          )}
+          <GroupActions
+            groupId={group.id}
+            groupName={group.name}
+            memberCount={members.length}
+            leave={leaveKind(myRole, members.length)}
+            canDelete={canDeleteGroup(myRole)}
+            candidates={ownerCandidates}
+            reopen={reopen}
+            actions={{ leaveGroup, transferOwnershipAndLeave, deleteGroup }}
+          />
         </aside>
       </div>
     </section>

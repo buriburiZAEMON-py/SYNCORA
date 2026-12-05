@@ -47,6 +47,12 @@ export const memberActionSchema = z.object({
   userId: uuidSchema,
 });
 
+/** Delete a group: the owner types its name (the database compares it again). */
+export const deleteGroupSchema = z.object({
+  groupId: uuidSchema,
+  confirmName: z.string().trim().min(1).max(80),
+});
+
 export const inviteActionSchema = z.object({
   groupId: uuidSchema,
   inviteId: uuidSchema,

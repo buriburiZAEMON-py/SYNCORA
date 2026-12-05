@@ -644,6 +644,11 @@ isOneToOne: false
 "delete_event_update_reply":
 { Args: { "p_reply_id": string }; Returns: string
                            },
+"delete_group":
+{ Args: { "p_confirm_name": string,"p_group_id": string }; Returns: {
+              "status": string
+            }[]
+                           },
 "deliver_digest":
 { Args: { "p_local_date": string,"p_user_id": string }; Returns: {
               "deadlines": number,"notification_id": string,"status": string
@@ -736,6 +741,11 @@ isOneToOne: false
               "group_id": string,"status": string
             }[]
                            },
+"leave_group":
+{ Args: { "p_group_id": string }; Returns: {
+              "status": string
+            }[]
+                           },
 "mark_reminder_slots_scheduled":
 { Args: { "p_rule_ids": (string)[],"p_send_ats": (string)[] }; Returns: number
                            },
@@ -756,6 +766,11 @@ isOneToOne: false
                            },
 "purge_ended_event_updates":
 { Args: Record<PropertyKey, never>; Returns: number
+                           },
+"purge_ended_events":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "user_id": string
+            }[]
                            },
 "rate_limit_check":
 { Args: { "p_key": string,"p_limit": number,"p_window_seconds": number }; Returns: boolean
@@ -800,6 +815,11 @@ isOneToOne: false
                            },
 "time_left_label":
 { Args: { "p_minutes": number }; Returns: string
+                           },
+"transfer_ownership_and_leave":
+{ Args: { "p_group_id": string,"p_new_owner_id": string }; Returns: {
+              "status": string
+            }[]
                            },
 "update_event":
 { Args: { "p_category"?: string,"p_deadline_at": string,"p_description": string,"p_escalate"?: boolean,"p_event_id": string,"p_offsets": (number)[],"p_title": string }; Returns: boolean
