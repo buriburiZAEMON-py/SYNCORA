@@ -76,22 +76,9 @@ export function AccountMenu({
             setOpen(true);
           }
         }}
-        className="flex min-h-11 items-center gap-1.5 rounded-full border border-white/18 bg-white/6 py-1 pr-2.5 pl-1 text-zinc-300 transition-colors hover:bg-white/10"
+        className="flex size-11 items-center justify-center rounded-full border-2 border-white/18 transition-colors hover:border-white/40 aria-expanded:border-accent"
       >
         <Avatar kind={avatar} size={36} />
-        <svg
-          aria-hidden="true"
-          width="14"
-          height="14"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2.5"
-          strokeLinecap="round"
-          className={`${open ? "rotate-180" : ""}`}
-        >
-          <path d="M6 9l6 6 6-6" />
-        </svg>
       </button>
 
       {open ? (
@@ -100,7 +87,7 @@ export function AccountMenu({
           role="menu"
           aria-label="Account"
           onKeyDown={onMenuKey}
-          className="glass absolute top-full right-0 z-40 mt-2.5 w-60 rounded-2xl! bg-[#1d1d24]/90 p-2"
+          className="absolute top-full right-0 z-40 mt-2.5 w-60 rounded-2xl border border-white/14 bg-[#1c1c22] p-2 shadow-[0_24px_60px_rgb(0_0_0/0.6),inset_0_1px_0_rgb(255_255_255/0.06)]"
         >
           <div className="flex items-center gap-2.5 border-b border-white/10 px-2 pt-1.5 pb-3">
             <Avatar kind={avatar} size={40} />

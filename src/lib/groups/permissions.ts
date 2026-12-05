@@ -16,9 +16,21 @@ export function canRemoveMember(
   return false;
 }
 
-/** The owner can't leave (the group would have no owner). Everyone else can. */
-export function canLeaveGroup(role: GroupRole): boolean {
-  return role !== "owner";
+/**
+ * How you leave a group (mirrors the database function leave_group):
+ * members and admins just leave; the owner of a group with other members hands it over
+ * first; an owner who is the only member deletes the group by leaving.
+ */
+export type LeaveKind = "leave" | "hand_over" | "leave_and_delete";
+
+export function leaveKind(role: GroupRole, memberCount: number): LeaveKind {
+  if (role !== "owner") return "leave";
+  return memberCount > 1 ? "hand_over" : "leave_and_delete";
+}
+
+/** Only the owner deletes a group. */
+export function canDeleteGroup(role: GroupRole): boolean {
+  return role === "owner";
 }
 
 export function canManageInvites(role: GroupRole): boolean {

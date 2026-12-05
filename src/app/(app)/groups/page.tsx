@@ -26,7 +26,15 @@ const FACES = 4;
  * next deadline with its countdown and how many are done, a few member avatars, and the
  * create form.
  */
-export default async function GroupsPage() {
+const LEFT_MESSAGES: Record<string, string> = {
+  left: "You left the group.",
+  deleted: "The group was deleted with everything in it.",
+};
+
+export default async function GroupsPage({ searchParams }: PageProps<"/groups">) {
+  const query = await searchParams;
+  const leftKey = Array.isArray(query.left) ? query.left[0] : query.left;
+  const leftMessage = leftKey ? (LEFT_MESSAGES[leftKey] ?? null) : null;
   const { supabase, user } = await getCurrentUser();
   if (!user) return null;
 
@@ -54,7 +62,7 @@ export default async function GroupsPage() {
           .from("events")
           .select("id, group_id, title, deadline_at, completions(user_id)")
           .in("group_id", ids)
-          .gte("deadline_at", nowIso)
+          .gt("deadline_at", nowIso)
           .order("deadline_at", { ascending: true })
           .limit(500),
         supabase
@@ -108,6 +116,12 @@ export default async function GroupsPage() {
           New group
         </Link>
       </div>
+
+      {leftMessage && (
+        <p role="status" className="glass rounded-2xl! px-4 py-3 text-sm">
+          {leftMessage}
+        </p>
+      )}
 
       {/* 7.2 Ask about notifications once reminders matter (you're in a group). */}
       {groups.length > 0 && <EnablePushCard />}

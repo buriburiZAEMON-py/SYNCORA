@@ -44,13 +44,13 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
       </div>
 
       <header className="sticky top-0 z-30 border-b border-white/12 bg-[linear-gradient(180deg,rgb(30_30_38/0.82),rgb(18_18_23/0.72))] shadow-[inset_0_-1px_0_rgb(255_255_255/0.04)] backdrop-blur-xl backdrop-saturate-150">
-        <div className="mx-auto flex min-h-16 max-w-5xl items-center justify-between gap-3 px-4 sm:min-h-[4.5rem] sm:px-6">
+        <div className="flex min-h-16 items-center justify-between gap-3 px-4 sm:min-h-[4.5rem] sm:px-7">
           <Link
             href="/groups"
             className="flex items-center gap-2.5 rounded-xl"
             aria-label="SYNCORA, go to your groups"
           >
-            <SprayMark size={36} />
+            <SprayMark size={38} />
             <span className="hidden font-display text-2xl text-white sm:inline" aria-hidden="true">
               SYNCORA<span className="text-accent">.</span>
             </span>
