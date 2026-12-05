@@ -3,7 +3,7 @@
 import { DateTime } from "luxon";
 import { useEffect, useState } from "react";
 
-import { formatCountdown } from "@/lib/time/deadline";
+import { formatCountdown, formatCountdownShort } from "@/lib/time/deadline";
 
 /**
  * Live countdown ("3d 4h 15m 42s left", "14m 59s left"). The server renders it with its own clock (`nowIso`),
@@ -13,11 +13,14 @@ export function Countdown({
   deadline,
   nowIso,
   accentSeconds = false,
+  short = false,
 }: {
   deadline: string;
   nowIso: string;
   /** Big hero countdown: the ticking seconds are lime. */
   accentSeconds?: boolean;
+  /** List rows: "4h 58m" (two units, no "left"). */
+  short?: boolean;
 }) {
   const [now, setNow] = useState(() => DateTime.fromISO(nowIso, { zone: "utc" }));
 
@@ -28,7 +31,7 @@ export function Countdown({
     return () => window.clearInterval(id);
   }, []);
 
-  const text = formatCountdown(deadline, now);
+  const text = short ? formatCountdownShort(deadline, now) : formatCountdown(deadline, now);
   const parts = accentSeconds ? /^(.*?)(\d+s)( left)$/.exec(text) : null;
   return (
     <span className="tabular-nums" suppressHydrationWarning>

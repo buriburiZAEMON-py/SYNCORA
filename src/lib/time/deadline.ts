@@ -76,6 +76,24 @@ export function formatCountdown(deadlineIso: string, now: DateTime = DateTime.ut
   return `${seconds}s left`;
 }
 
+/**
+ * Short countdown for list rows (9B clean layouts): the two largest units only, no "left":
+ * "9d 23h", "4h 58m", "14m 59s", "42s"; "Ended" once it has passed.
+ */
+export function formatCountdownShort(deadlineIso: string, now: DateTime = DateTime.utc()): string {
+  const ms = DateTime.fromISO(deadlineIso, { zone: "utc" }).toMillis() - now.toMillis();
+  if (ms <= 0) return "Ended";
+  const totalSeconds = Math.floor(ms / 1000);
+  const days = Math.floor(totalSeconds / 86400);
+  const hours = Math.floor((totalSeconds % 86400) / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+  if (days > 0) return `${days}d ${hours}h`;
+  if (hours > 0) return `${hours}h ${minutes}m`;
+  if (minutes > 0) return `${minutes}m ${seconds}s`;
+  return `${seconds}s`;
+}
+
 /** "3 days before", "2 hours before", "1 week before", "At the deadline". */
 export function formatOffset(minutes: number): string {
   if (minutes === 0) return "At the deadline";

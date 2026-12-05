@@ -15,12 +15,15 @@ export function MarkDoneButton({
   done,
   markDone,
   undoDone,
+  back,
 }: {
   groupId: string;
   eventId: string;
   done: boolean;
   markDone: Action;
   undoDone: Action;
+  /** "group": stay on the group page afterwards (its spotlight card). */
+  back?: "group";
 }) {
   const [shown, setShown] = useOptimistic(done);
   const [, startTransition] = useTransition();
@@ -39,6 +42,7 @@ export function MarkDoneButton({
     >
       <input type="hidden" name="groupId" value={groupId} />
       <input type="hidden" name="eventId" value={eventId} />
+      {back && <input type="hidden" name="back" value={back} />}
       <button
         type="submit"
         aria-pressed={shown}

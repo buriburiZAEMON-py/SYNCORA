@@ -5,9 +5,13 @@ import { notFound, redirect } from "next/navigation";
 
 import { ConfirmSubmitButton } from "@/components/confirm-submit-button";
 import { EventForm } from "@/components/events/event-form";
-import { EventList } from "@/components/events/event-list";
+import { Countdown } from "@/components/events/countdown";
+import { isDueSoon } from "@/lib/events/due-soon";
 import { LiveGroupRefresh } from "@/components/live-group-refresh";
 import { Avatar } from "@/components/ui/avatar";
+import { MoreMenu, type MoreMenuItem } from "@/components/ui/more-menu";
+import { OpenSheetButton, Sheet } from "@/components/ui/sheet";
+import { categoryLabel } from "@/lib/events/templates";
 import { getCurrentUser } from "@/lib/auth/current-user";
 import {
   canChangeRole,
@@ -19,7 +23,7 @@ import {
 import { inviteState } from "@/lib/invites/status";
 import { avatarFor } from "@/lib/profiles/avatars";
 import { getMyTimezone } from "@/lib/profiles/queries";
-import { LOCAL_INPUT_FORMAT } from "@/lib/time/deadline";
+import { formatInZone, LOCAL_INPUT_FORMAT } from "@/lib/time/deadline";
 import { formatRelative } from "@/lib/time/format";
 import { DEFAULT_REMINDER_OFFSETS } from "@/lib/validation/events";
 import { uuidSchema } from "@/lib/validation/groups";
@@ -27,7 +31,9 @@ import { uuidSchema } from "@/lib/validation/groups";
 import { deleteGroup, leaveGroup, removeMember, transferOwnershipAndLeave } from "../actions";
 import { createEvent, revokeInvite, setMemberRole } from "./actions";
 import { CreateInviteForm } from "./create-invite-form";
-import { GroupActions } from "./group-actions";
+import { markDone, undoDone } from "./events/[eventId]/actions";
+import { MarkDoneButton } from "./events/[eventId]/mark-done-button";
+import { DELETE_SHEET, GroupDialogs, LEAVE_SHEET } from "./group-dialogs";
 
 export const metadata: Metadata = { title: "Group · SYNCORA" };
 
@@ -59,7 +65,11 @@ const REOPEN = {
   name_mismatch: "delete",
 } as const;
 
-/** Group page: deadlines (4.3), members with roles (3.2, 4.6), invites for owner/admins (3.3). */
+/**
+ * Group page (9B clean layouts, owner pick 2026-12-05 "next deadline spotlight"): one card for
+ * the deadline that matters most, the rest as plain rows, the crew as chips. New event,
+ * members (3.2, 4.6), invite links (3.3), leave and delete open in sheets.
+ */
 export default async function GroupPage({ params, searchParams }: PageProps<"/groups/[groupId]">) {
   const { groupId: rawId } = await params;
   const query = await searchParams;
@@ -133,8 +143,21 @@ export default async function GroupPage({ params, searchParams }: PageProps<"/gr
     .filter((m) => m.user_id !== user.id)
     .map((m) => ({ id: m.user_id, name: m.name, role: ROLE_LABEL[m.role], avatar: m.avatar }));
 
+  const [spotlight, ...later] = upcoming ?? [];
+  const meDoneWith = (e: { completions: { user_id: string }[] }) =>
+    e.completions.some((c) => c.user_id === user.id);
+  const menu: MoreMenuItem[] = [
+    { label: "Members", sheet: "members" },
+    ...(managesInvites ? [{ label: "Invite links", sheet: "invites" }] : []),
+    { label: "Leave group", sheet: LEAVE_SHEET, danger: true },
+    ...(canDeleteGroup(myRole)
+      ? [{ label: "Delete group", sheet: DELETE_SHEET, danger: true }]
+      : []),
+  ];
+  const upcomingCount = upcoming?.length ?? 0;
+
   return (
-    <section className="flex flex-col gap-6">
+    <section className="mx-auto flex max-w-3xl flex-col gap-7">
       <LiveGroupRefresh groupId={group.id} />
       <div className="flex flex-col gap-3">
         <Link
@@ -147,62 +170,16 @@ export default async function GroupPage({ params, searchParams }: PageProps<"/gr
           <div className="min-w-0">
             <h1 className="text-4xl font-bold tracking-tight break-words">{group.name}</h1>
             <p className="mt-1.5 text-zinc-400">
-              {members.length} {members.length === 1 ? "member" : "members"} · you&apos;re{" "}
-              {YOU_ARE[myRole]}
+              {members.length} {members.length === 1 ? "member" : "members"} · {upcomingCount}{" "}
+              upcoming · you&apos;re {YOU_ARE[myRole]}
             </p>
             {group.description && <p className="mt-2 text-zinc-300">{group.description}</p>}
           </div>
-          <Link href="?new=1#new-event" className="btn btn-primary min-h-12 px-5 text-base">
-            <svg
-              aria-hidden="true"
-              width="18"
-              height="18"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.5"
-              strokeLinecap="round"
+          <div className="flex items-center gap-2.5">
+            <OpenSheetButton
+              target="new-event"
+              className={`btn min-h-11 px-5 ${spotlight ? "" : "btn-primary"}`}
             >
-              <path d="M12 5v14M5 12h14" />
-            </svg>
-            New event
-          </Link>
-        </div>
-      </div>
-
-      {errorMessage && (
-        <p
-          role="alert"
-          className="glass rounded-2xl! border-amber-300/40! px-4 py-3 text-sm text-amber-100"
-        >
-          {errorMessage}
-        </p>
-      )}
-
-      <div className="flex flex-wrap items-start gap-6">
-        <div className="flex min-w-0 flex-[999_1_34rem] flex-col gap-3.5">
-          <div className="flex items-baseline justify-between gap-2">
-            <h2 className="text-sm font-semibold tracking-[0.08em] text-zinc-400 uppercase">
-              Upcoming
-            </h2>
-            <span className="text-xs text-zinc-400">Times in {timezone}</span>
-          </div>
-          <EventList
-            groupId={group.id}
-            events={upcoming ?? []}
-            timezone={timezone}
-            nowIso={nowIso}
-            memberCount={members.length}
-            meId={user.id}
-            emptyText="No upcoming deadlines. Add one below."
-          />
-          <details
-            id="new-event"
-            open={openNewEvent}
-            className="glass group mt-2 scroll-mt-24 p-5 sm:p-6"
-          >
-            <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-xl font-bold [&::-webkit-details-marker]:hidden">
-              New event
               <svg
                 aria-hidden="true"
                 width="18"
@@ -212,151 +189,322 @@ export default async function GroupPage({ params, searchParams }: PageProps<"/gr
                 stroke="currentColor"
                 strokeWidth="2.5"
                 strokeLinecap="round"
-                className="group-open:rotate-45"
               >
                 <path d="M12 5v14M5 12h14" />
               </svg>
-            </summary>
-            <div className="mt-4">
-              <EventForm
-                action={createEvent}
+              New event
+            </OpenSheetButton>
+            <MoreMenu label="Group options" items={menu} />
+          </div>
+        </div>
+      </div>
+
+      {errorMessage && (
+        <p
+          role="alert"
+          className="rounded-2xl border border-amber-300/40 bg-amber-300/10 px-4 py-3 text-sm text-amber-100"
+        >
+          {errorMessage}
+        </p>
+      )}
+
+      {spotlight ? (
+        <section
+          aria-labelledby="spotlight-title"
+          className="glass relative overflow-hidden border-spray/45! p-6 sm:p-8"
+        >
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -top-24 -right-20 size-72 rounded-full bg-spray opacity-[.16] blur-[80px]"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -bottom-28 -left-16 size-72 rounded-full bg-accent opacity-[.10] blur-[80px]"
+          />
+          <p className="text-xs font-semibold tracking-[0.12em] text-[#ff8cc4] uppercase">
+            Next deadline
+          </p>
+          <h2 id="spotlight-title" className="mt-2 text-3xl font-bold tracking-tight break-words">
+            <Link href={`/groups/${group.id}/events/${spotlight.id}`} className="hover:text-accent">
+              {spotlight.title}
+            </Link>
+          </h2>
+          <p className="mt-1.5 text-zinc-400">
+            {formatInZone(spotlight.deadline_at, timezone)}
+            {categoryLabel(spotlight.category) && ` · ${categoryLabel(spotlight.category)}`}
+          </p>
+          <div className="mt-6 flex flex-wrap items-end justify-between gap-5">
+            <p
+              className={`text-4xl font-bold tracking-tight sm:text-5xl ${isDueSoon(spotlight.deadline_at, nowIso) ? "text-spray" : ""}`}
+            >
+              <Countdown deadline={spotlight.deadline_at} nowIso={nowIso} accentSeconds />
+            </p>
+            <div className="w-full sm:w-64">
+              <MarkDoneButton
                 groupId={group.id}
-                timezone={timezone}
-                defaults={{
-                  title: "",
-                  description: "",
-                  deadlineLocal: suggestedDeadline,
-                  offsets: DEFAULT_REMINDER_OFFSETS,
-                  category: null,
-                  escalate: false,
-                }}
-                submitLabel="Create event"
-                applyTemplates
+                eventId={spotlight.id}
+                done={meDoneWith(spotlight)}
+                markDone={markDone}
+                undoDone={undoDone}
+                back="group"
               />
             </div>
-          </details>
+          </div>
+          <div className="mt-6 flex items-center gap-3.5">
+            <div
+              className="h-2 flex-1 overflow-hidden rounded-full bg-white/10"
+              role="progressbar"
+              aria-label="Members done"
+              aria-valuemin={0}
+              aria-valuemax={members.length}
+              aria-valuenow={spotlight.completions.length}
+            >
+              <div
+                className="h-full rounded-full bg-accent shadow-[0_0_14px_rgb(198_255_61/0.5)]"
+                style={{
+                  width: `${Math.min(100, Math.round((spotlight.completions.length / members.length) * 100))}%`,
+                }}
+              />
+            </div>
+            <span className="text-sm whitespace-nowrap text-zinc-300">
+              {spotlight.completions.length} of {members.length} done
+            </span>
+            <Link
+              href={`/groups/${group.id}/events/${spotlight.id}`}
+              className="text-sm font-semibold whitespace-nowrap text-accent hover:underline"
+            >
+              Open ›
+            </Link>
+          </div>
+        </section>
+      ) : (
+        <div className="border-y border-white/10 py-10 text-center">
+          <p className="text-lg font-bold">No upcoming deadlines</p>
+          <p className="mt-1 text-zinc-400">
+            Add one with New event. Everyone gets reminded until they tick it off.
+          </p>
         </div>
+      )}
 
-        <aside className="flex min-w-0 flex-[1_1_18rem] flex-col gap-5">
-          <section className="glass flex flex-col gap-3 p-5" aria-labelledby="members-heading">
-            <h2 id="members-heading" className="text-lg font-bold">
-              Members <span className="font-normal text-zinc-400">({members.length})</span>
+      {later.length > 0 && (
+        <section aria-labelledby="later-heading">
+          <div className="flex items-baseline justify-between gap-2">
+            <h2
+              id="later-heading"
+              className="text-xs font-semibold tracking-[0.12em] text-zinc-400 uppercase"
+            >
+              Later
             </h2>
-            <ul className="flex flex-col divide-y divide-white/8">
-              {members.map((m) => (
-                <li
-                  key={m.user_id}
-                  className="flex flex-wrap items-center gap-3 py-3 first:pt-0 last:pb-0"
-                >
-                  <Avatar kind={m.avatar} size={38} />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-semibold">
-                      {m.name}
-                      {m.user_id === user.id && (
-                        <span className="font-normal text-zinc-400"> (you)</span>
-                      )}
-                    </p>
-                    <p className="text-xs text-zinc-400">
-                      {ROLE_LABEL[m.role]} · joined {formatRelative(m.joined_at)}
-                    </p>
-                  </div>
-                  {(canChangeRole(myRole, m.role) ||
-                    canRemoveMember(myRole, m.role, m.user_id === user.id)) && (
-                    <div className="flex w-full flex-wrap gap-2 pl-[3.125rem]">
-                      {canChangeRole(myRole, m.role) && (
-                        <form action={setMemberRole}>
-                          <input type="hidden" name="groupId" value={group.id} />
-                          <input type="hidden" name="userId" value={m.user_id} />
-                          <input
-                            type="hidden"
-                            name="role"
-                            value={m.role === "admin" ? "member" : "admin"}
-                          />
-                          <button type="submit" className="btn min-h-10 px-3.5">
-                            {m.role === "admin" ? "Remove admin" : "Make admin"}
-                          </button>
-                        </form>
-                      )}
-                      {canRemoveMember(myRole, m.role, m.user_id === user.id) && (
-                        <form action={removeMember}>
-                          <input type="hidden" name="groupId" value={group.id} />
-                          <input type="hidden" name="userId" value={m.user_id} />
-                          <ConfirmSubmitButton
-                            confirmMessage={`Remove ${m.name} from ${group.name}?`}
-                          >
-                            Remove
-                          </ConfirmSubmitButton>
-                        </form>
-                      )}
-                    </div>
-                  )}
+            <span className="text-xs text-zinc-400">Times in {timezone}</span>
+          </div>
+          <ul className="mt-1 flex flex-col divide-y divide-white/[0.07]">
+            {later.map((e) => {
+              const mine = meDoneWith(e);
+              return (
+                <li key={e.id}>
+                  <Link
+                    href={`/groups/${group.id}/events/${e.id}`}
+                    className="-mx-3 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 rounded-2xl px-3 py-4 transition-colors hover:bg-white/[0.04] sm:grid-cols-[minmax(0,1fr)_10rem_auto]"
+                  >
+                    <span className="min-w-0">
+                      <span className="block truncate font-bold">{e.title}</span>
+                      <span className="block truncate text-[13px] text-zinc-400">
+                        {formatInZone(e.deadline_at, timezone)}
+                      </span>
+                    </span>
+                    <span
+                      className={`row-start-2 text-[13px] sm:row-start-auto ${mine ? "text-zinc-400" : "font-semibold text-accent"}`}
+                    >
+                      {e.completions.length} of {members.length} ·{" "}
+                      {mine ? "✓ you're done" : "your turn"}
+                    </span>
+                    <span
+                      className={`col-start-2 row-span-2 row-start-1 text-right font-bold whitespace-nowrap sm:col-start-auto sm:row-span-1 sm:row-start-auto ${isDueSoon(e.deadline_at, nowIso) ? "text-spray" : ""}`}
+                    >
+                      <Countdown deadline={e.deadline_at} nowIso={nowIso} short />
+                    </span>
+                  </Link>
                 </li>
-              ))}
-            </ul>
-          </section>
+              );
+            })}
+          </ul>
+        </section>
+      )}
 
-          {managesInvites && (
-            <section className="glass flex flex-col gap-3 p-5" aria-labelledby="invites-heading">
-              <h2 id="invites-heading" className="text-lg font-bold">
-                Invite links
-              </h2>
-              <CreateInviteForm groupId={group.id} />
-              {invites && invites.length > 0 && (
-                <ul className="flex flex-col divide-y divide-white/8 text-sm">
-                  {invites.map((inv) => {
-                    const state = inviteState(inv);
-                    return (
-                      <li key={inv.id} className="flex items-center gap-3 py-3 last:pb-0">
-                        <div className="min-w-0 flex-1">
-                          <p className="font-semibold">
-                            <span className={state === "active" ? "text-accent" : "text-zinc-400"}>
-                              {STATE_LABEL[state]}
-                            </span>
-                            <span className="font-normal text-zinc-400">
-                              {" · "}
-                              {inv.uses}
-                              {inv.max_uses === null
-                                ? inv.uses === 1
-                                  ? " use"
-                                  : " uses"
-                                : ` of ${inv.max_uses} uses`}
-                            </span>
-                          </p>
-                          <p className="text-xs text-zinc-400">
-                            Created {formatRelative(inv.created_at)} ·{" "}
-                            {state === "expired" ? "expired" : "expires"}{" "}
-                            {formatRelative(inv.expires_at)}
-                          </p>
-                        </div>
-                        {state === "active" && (
-                          <form action={revokeInvite}>
-                            <input type="hidden" name="groupId" value={group.id} />
-                            <input type="hidden" name="inviteId" value={inv.id} />
-                            <ConfirmSubmitButton confirmMessage="Revoke this invite link? It will stop working immediately.">
-                              Revoke
-                            </ConfirmSubmitButton>
-                          </form>
-                        )}
-                      </li>
-                    );
-                  })}
-                </ul>
+      <section aria-labelledby="crew-heading">
+        <div className="flex items-baseline justify-between gap-2">
+          <h2
+            id="crew-heading"
+            className="text-xs font-semibold tracking-[0.12em] text-zinc-400 uppercase"
+          >
+            Crew
+          </h2>
+          <OpenSheetButton
+            target="members"
+            className="text-sm font-semibold text-accent hover:underline"
+          >
+            {canChangeRole(myRole, "member") ? "Manage" : "See all"}
+          </OpenSheetButton>
+        </div>
+        <ul className="mt-3 flex flex-wrap gap-2.5">
+          {members.map((m) => (
+            <li
+              key={m.user_id}
+              className="inline-flex min-h-10 items-center gap-2 rounded-full bg-white/[0.07] py-1 pr-3.5 pl-1 text-sm"
+            >
+              <Avatar kind={m.avatar} size={30} />
+              <span className="max-w-40 truncate">{m.user_id === user.id ? "You" : m.name}</span>
+              {m.role !== "member" && (
+                <span className={m.role === "owner" ? "text-accent" : "text-[#ff8cc4]"}>
+                  · {ROLE_LABEL[m.role].toLowerCase()}
+                </span>
               )}
-            </section>
+            </li>
+          ))}
+          {managesInvites && (
+            <li>
+              <OpenSheetButton
+                target="invites"
+                className="inline-flex min-h-10 items-center rounded-full border border-dashed border-accent/55 px-4 text-sm font-semibold text-accent hover:bg-accent/10"
+              >
+                + Invite
+              </OpenSheetButton>
+            </li>
           )}
+        </ul>
+      </section>
 
-          <GroupActions
-            groupId={group.id}
-            groupName={group.name}
-            memberCount={members.length}
-            leave={leaveKind(myRole, members.length)}
-            canDelete={canDeleteGroup(myRole)}
-            candidates={ownerCandidates}
-            reopen={reopen}
-            actions={{ leaveGroup, transferOwnershipAndLeave, deleteGroup }}
-          />
-        </aside>
-      </div>
+      <Sheet id="new-event" title="New event" wide openOnLoad={openNewEvent}>
+        <EventForm
+          action={createEvent}
+          groupId={group.id}
+          timezone={timezone}
+          defaults={{
+            title: "",
+            description: "",
+            deadlineLocal: suggestedDeadline,
+            offsets: DEFAULT_REMINDER_OFFSETS,
+            category: null,
+            escalate: false,
+          }}
+          submitLabel="Create event"
+          applyTemplates
+        />
+      </Sheet>
+
+      <Sheet id="members" title={`Members (${members.length})`}>
+        <ul className="flex flex-col divide-y divide-white/8">
+          {members.map((m) => (
+            <li
+              key={m.user_id}
+              className="flex flex-wrap items-center gap-3 py-3 first:pt-0 last:pb-0"
+            >
+              <Avatar kind={m.avatar} size={38} />
+              <div className="min-w-0 flex-1">
+                <p className="truncate font-semibold">
+                  {m.name}
+                  {m.user_id === user.id && (
+                    <span className="font-normal text-zinc-400"> (you)</span>
+                  )}
+                </p>
+                <p className="text-xs text-zinc-400">
+                  {ROLE_LABEL[m.role]} · joined {formatRelative(m.joined_at)}
+                </p>
+              </div>
+              {(canChangeRole(myRole, m.role) ||
+                canRemoveMember(myRole, m.role, m.user_id === user.id)) && (
+                <div className="flex w-full flex-wrap gap-2 pl-[3.125rem]">
+                  {canChangeRole(myRole, m.role) && (
+                    <form action={setMemberRole}>
+                      <input type="hidden" name="groupId" value={group.id} />
+                      <input type="hidden" name="userId" value={m.user_id} />
+                      <input
+                        type="hidden"
+                        name="role"
+                        value={m.role === "admin" ? "member" : "admin"}
+                      />
+                      <button type="submit" className="btn min-h-10 px-3.5">
+                        {m.role === "admin" ? "Remove admin" : "Make admin"}
+                      </button>
+                    </form>
+                  )}
+                  {canRemoveMember(myRole, m.role, m.user_id === user.id) && (
+                    <form action={removeMember}>
+                      <input type="hidden" name="groupId" value={group.id} />
+                      <input type="hidden" name="userId" value={m.user_id} />
+                      <ConfirmSubmitButton confirmMessage={`Remove ${m.name} from ${group.name}?`}>
+                        Remove
+                      </ConfirmSubmitButton>
+                    </form>
+                  )}
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+      </Sheet>
+
+      {managesInvites && (
+        <Sheet
+          id="invites"
+          title="Invite links"
+          description="Anyone with an active link can join. The link is shown once."
+        >
+          <CreateInviteForm groupId={group.id} />
+          {invites && invites.length > 0 && (
+            <ul className="flex flex-col divide-y divide-white/8 border-t border-white/10 text-sm">
+              {invites.map((inv) => {
+                const state = inviteState(inv);
+                return (
+                  <li key={inv.id} className="flex items-center gap-3 py-3 last:pb-0">
+                    <div className="min-w-0 flex-1">
+                      <p className="font-semibold">
+                        <span className={state === "active" ? "text-accent" : "text-zinc-400"}>
+                          {STATE_LABEL[state]}
+                        </span>
+                        <span className="font-normal text-zinc-400">
+                          {" · "}
+                          {inv.uses}
+                          {inv.max_uses === null
+                            ? inv.uses === 1
+                              ? " use"
+                              : " uses"
+                            : ` of ${inv.max_uses} uses`}
+                        </span>
+                      </p>
+                      <p className="text-xs text-zinc-400">
+                        Created {formatRelative(inv.created_at)} ·{" "}
+                        {state === "expired" ? "expired" : "expires"}{" "}
+                        {formatRelative(inv.expires_at)}
+                      </p>
+                    </div>
+                    {state === "active" && (
+                      <form action={revokeInvite}>
+                        <input type="hidden" name="groupId" value={group.id} />
+                        <input type="hidden" name="inviteId" value={inv.id} />
+                        <ConfirmSubmitButton confirmMessage="Revoke this invite link? It will stop working immediately.">
+                          Revoke
+                        </ConfirmSubmitButton>
+                      </form>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </Sheet>
+      )}
+
+      <GroupDialogs
+        groupId={group.id}
+        groupName={group.name}
+        memberCount={members.length}
+        leave={leaveKind(myRole, members.length)}
+        canDelete={canDeleteGroup(myRole)}
+        candidates={ownerCandidates}
+        reopen={reopen}
+        actions={{ leaveGroup, transferOwnershipAndLeave, deleteGroup }}
+      />
     </section>
   );
 }
