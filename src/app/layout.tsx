@@ -1,14 +1,9 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono, Permanent_Marker, Space_Grotesk, Syne } from "next/font/google";
+import { Geist_Mono, Permanent_Marker, Space_Grotesk, Syne } from "next/font/google";
 import "./globals.css";
 import { ServiceWorkerRegister } from "@/components/pwa/service-worker-register";
 // Imported here so a missing or invalid env variable stops the app at startup (fail fast).
 import "@/lib/env";
-
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
 
 const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
@@ -31,18 +26,19 @@ export const metadata: Metadata = {
   // 7.1 Installable app: manifest, home-screen icon and full-screen mode on iPhone.
   manifest: "/manifest.webmanifest",
   icons: { apple: "/icons/apple-touch-icon.png" },
-  appleWebApp: { capable: true, title: "SYNCORA", statusBarStyle: "default" },
+  appleWebApp: { capable: true, title: "SYNCORA", statusBarStyle: "black" },
 };
 
 export const viewport: Viewport = {
-  themeColor: "#18181b",
+  themeColor: "#131317",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
+      suppressHydrationWarning
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} ${syne.variable} ${spaceGrotesk.variable} ${marker.variable} h-full antialiased`}
+      className={`${geistMono.variable} ${syne.variable} ${spaceGrotesk.variable} ${marker.variable} dark h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
         <ServiceWorkerRegister />

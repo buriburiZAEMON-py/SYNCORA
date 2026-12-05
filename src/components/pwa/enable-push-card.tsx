@@ -48,8 +48,8 @@ export function EnablePushCard() {
       ) : view === "blocked" ? (
         <p>
           Notifications weren&apos;t turned on. You can change this any time in{" "}
-          <Link href="/settings" className="underline">
-            Settings
+          <Link href="/profile" className="underline">
+            your profile
           </Link>
           .
         </p>
@@ -57,8 +57,8 @@ export function EnablePushCard() {
         <p>
           Want reminders on your iPhone? Add SYNCORA to your Home Screen first (Share → Add to Home
           Screen), then turn notifications on in{" "}
-          <Link href="/settings" className="underline">
-            Settings
+          <Link href="/profile" className="underline">
+            your profile
           </Link>
           .
         </p>

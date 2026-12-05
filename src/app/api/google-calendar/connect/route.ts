@@ -17,9 +17,9 @@ import { buildAuthUrl, createPkce, createState } from "@/lib/google/oauth";
 export async function GET(request: NextRequest) {
   const origin = new URL(request.url).origin;
   const { user } = await getCurrentUser();
-  if (!user) return NextResponse.redirect(new URL("/login?next=/settings", origin));
+  if (!user) return NextResponse.redirect(new URL("/login?next=/profile", origin));
   if (!isGoogleCalendarConfigured()) {
-    return NextResponse.redirect(new URL("/settings?calendar=unavailable", origin));
+    return NextResponse.redirect(new URL("/profile?calendar=unavailable", origin));
   }
 
   const { GOOGLE_CLIENT_ID } = getGoogleEnv();

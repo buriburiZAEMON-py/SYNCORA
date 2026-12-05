@@ -1,0 +1,165 @@
+/* The "C portal" (9B.2): every time the app starts, SYNCORA appears on black, the letters
+   step aside and the white C zooms until you are inside the app. CSS only, so it runs before
+   JavaScript loads; it never blocks clicks (pointer-events: none) and ends in 3.2 s. */
+
+.portal {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  pointer-events: none;
+  animation: portalGone 3.2s step-end forwards;
+}
+
+:global(html[data-portal="skip"]) .portal {
+  display: none;
+}
+
+.layer {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Darkness with a C-shaped window: white shows the app, black hides it. */
+.night {
+  background: #060608;
+  mix-blend-mode: multiply;
+  animation: darkFade 3.2s linear forwards;
+}
+
+.word {
+  display: flex;
+  font-family: var(--font-syne), sans-serif;
+  font-weight: 800;
+  font-size: clamp(3rem, 15vw, 10rem);
+  line-height: 1;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  animation: wordIn 3.2s ease-out forwards;
+}
+
+.word span {
+  display: inline-block;
+}
+
+.windowWord {
+  color: #060608;
+}
+
+.topWord {
+  color: #ffffff;
+  text-shadow: 0 0 24px rgb(255 255 255 / 0.2);
+}
+
+.windowC {
+  color: #ffffff;
+}
+
+.zoom {
+  transform-origin: 15% 52%;
+  animation: zoom 3.2s cubic-bezier(0.7, 0, 0.84, 0) forwards;
+}
+
+.whiteC {
+  animation: whiteC 3.2s linear forwards;
+}
+
+.left {
+  animation: left 3.2s cubic-bezier(0.5, 0, 0.75, 0) forwards;
+}
+
+.right {
+  animation: right 3.2s cubic-bezier(0.5, 0, 0.75, 0) forwards;
+}
+
+.dot {
+  color: #c6ff3d;
+}
+
+@keyframes wordIn {
+  0% {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+  12%,
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes left {
+  0%,
+  34% {
+    transform: none;
+    opacity: 1;
+  }
+  52%,
+  100% {
+    transform: translateX(-60vw);
+    opacity: 0;
+  }
+}
+
+@keyframes right {
+  0%,
+  34% {
+    transform: none;
+    opacity: 1;
+  }
+  52%,
+  100% {
+    transform: translateX(60vw);
+    opacity: 0;
+  }
+}
+
+@keyframes zoom {
+  0%,
+  44% {
+    transform: scale(1);
+  }
+  82%,
+  100% {
+    transform: scale(70);
+  }
+}
+
+@keyframes whiteC {
+  0%,
+  68% {
+    opacity: 1;
+  }
+  80%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes darkFade {
+  0%,
+  80% {
+    opacity: 1;
+  }
+  92%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes portalGone {
+  0% {
+    visibility: visible;
+  }
+  100% {
+    visibility: hidden;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .portal {
+    display: none;
+  }
+}
