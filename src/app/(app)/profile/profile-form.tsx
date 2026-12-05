@@ -59,7 +59,7 @@ export function ProfileForm({
           {AVATAR_KEYS.map((key, i) => (
             <label
               key={key}
-              className="cursor-pointer rounded-full p-1 transition-transform hover:-translate-y-0.5 has-checked:shadow-[0_0_0_3px_#c6ff3d,0_0_24px_rgb(198_255_61/0.45)] has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent motion-reduce:transition-none motion-reduce:hover:translate-y-0"
+              className="cursor-pointer rounded-full p-1 has-checked:shadow-[0_0_0_3px_#c6ff3d,0_0_24px_rgb(198_255_61/0.45)] has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent"
             >
               <input
                 type="radio"

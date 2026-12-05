@@ -42,7 +42,7 @@ export function MarkDoneButton({
       <button
         type="submit"
         aria-pressed={shown}
-        className={`flex min-h-14 w-full items-center justify-center gap-2.5 rounded-full px-6 text-[17px] font-bold transition-[background-color,color,transform] duration-300 active:scale-[.97] motion-reduce:transition-none ${
+        className={`flex min-h-14 w-full items-center justify-center gap-2.5 rounded-full px-6 text-[17px] font-bold transition-[background-color,color,transform] duration-300 active:scale-[.97] motion-reduce:transition-none motion-reduce:active:scale-100 ${
           shown
             ? "border border-accent/40 bg-accent/14 text-[#d9ff8a] hover:bg-accent/20"
             : "bg-accent text-[#141418] hover:bg-[#d6ff70]"

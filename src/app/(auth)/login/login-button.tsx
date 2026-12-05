@@ -56,7 +56,7 @@ export function LoginButton({ next }: { next: string }) {
         type="button"
         onClick={signIn}
         disabled={pending}
-        className="flex min-h-12 w-full items-center justify-center gap-3 rounded-full bg-white px-5 py-3.5 text-base font-bold text-[#141418] shadow-lg transition duration-200 hover:-translate-y-0.5 hover:shadow-[0_10px_30px_rgba(0,0,0,0.35)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#c6ff3d] disabled:translate-y-0 disabled:opacity-70 motion-reduce:transition-none motion-reduce:hover:translate-y-0"
+        className="flex min-h-12 w-full items-center justify-center gap-3 rounded-full bg-white px-5 py-3.5 text-base font-bold text-[#141418] shadow-lg transition-shadow duration-200 hover:shadow-[0_10px_30px_rgba(0,0,0,0.35)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#c6ff3d] disabled:opacity-70"
       >
         <GoogleMark />
         {pending ? "Redirecting to Google…" : "Continue with Google"}
