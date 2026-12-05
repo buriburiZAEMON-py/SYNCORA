@@ -2,7 +2,7 @@ import Link from "next/link";
 import { DateTime } from "luxon";
 
 import { Countdown } from "@/components/events/countdown";
-import { EVENT_TEMPLATES } from "@/lib/events/templates";
+import { categoryLabel } from "@/lib/events/templates";
 import { formatInZone } from "@/lib/time/deadline";
 
 export type EventListItem = {
@@ -17,10 +17,6 @@ export type EventListItem = {
 export function isDueSoon(deadline: string, nowIso: string): boolean {
   const hours = DateTime.fromISO(deadline).diff(DateTime.fromISO(nowIso), "hours").hours;
   return hours >= 0 && hours < 24;
-}
-
-export function categoryLabel(category: string | null | undefined): string | null {
-  return EVENT_TEMPLATES.find((t) => t.key === category)?.label ?? null;
 }
 
 /**
