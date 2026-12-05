@@ -26,10 +26,10 @@ const PROBLEMS: Record<string, { title: string; body: string }> = {
 
 function Problem({ title, body }: { title: string; body: string }) {
   return (
-    <section className="mx-auto flex max-w-md flex-col gap-3 text-center">
-      <h1 className="text-2xl font-semibold">{title}</h1>
-      <p className="text-zinc-600 dark:text-zinc-400">{body}</p>
-      <Link href="/groups" className="text-sm underline">
+    <section className="glass mx-auto mt-6 flex w-full max-w-md flex-col items-center gap-3 p-7 text-center">
+      <h1 className="text-2xl font-bold tracking-tight">{title}</h1>
+      <p className="text-zinc-400">{body}</p>
+      <Link href="/groups" className="btn mt-2 min-h-10 px-4 text-sm">
         Go to your groups
       </Link>
     </section>
@@ -61,23 +61,21 @@ export default async function JoinPage({ params, searchParams }: PageProps<"/joi
   const errorKey = Array.isArray(query.error) ? query.error[0] : query.error;
 
   return (
-    <section className="mx-auto flex max-w-md flex-col items-center gap-4 text-center">
-      <p className="text-sm text-zinc-500">You&apos;ve been invited to join</p>
-      <h1 className="text-2xl font-semibold">{preview.group_name}</h1>
-      <p className="text-sm text-zinc-500">
+    <section className="glass mx-auto mt-6 flex w-full max-w-md flex-col items-center gap-3 p-7 text-center sm:p-9">
+      <p className="font-marker text-xl text-spray">you&apos;re invited!</p>
+      <p className="text-sm text-zinc-400">Come join the group</p>
+      <h1 className="text-3xl font-bold tracking-tight break-words">{preview.group_name}</h1>
+      <p className="text-sm text-zinc-400">
         {preview.member_count} {preview.member_count === 1 ? "member" : "members"}
       </p>
       {errorKey && (
-        <p role="alert" className="text-sm text-red-700 dark:text-red-400">
+        <p role="alert" className="text-sm text-[#ff9a9a]">
           {errorKey === "rate_limited" ? RATE_LIMITED : "Couldn't join. Please try again."}
         </p>
       )}
-      <form action={joinGroup}>
+      <form action={joinGroup} className="mt-3 w-full">
         <input type="hidden" name="token" value={token.data} />
-        <button
-          type="submit"
-          className="rounded-md bg-zinc-900 px-6 py-2 font-medium text-white dark:bg-zinc-100 dark:text-zinc-900"
-        >
+        <button type="submit" className="btn btn-primary min-h-12 w-full text-base">
           Join group
         </button>
       </form>

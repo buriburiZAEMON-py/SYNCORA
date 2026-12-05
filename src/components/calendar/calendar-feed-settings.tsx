@@ -24,8 +24,7 @@ type Props = {
   revokeCalendarFeed: (formData: FormData) => Promise<void>;
 };
 
-const button =
-  "rounded-md border border-zinc-300 px-3 py-1 text-sm hover:bg-zinc-100 disabled:opacity-60 dark:border-zinc-700 dark:hover:bg-zinc-900";
+const button = "btn min-h-10 px-3.5 text-sm";
 
 /** 8.2 Your private calendar feed: create, copy once, replace or turn off. */
 export function CalendarFeedSettings({ active, createCalendarFeed, revokeCalendarFeed }: Props) {
@@ -43,8 +42,8 @@ export function CalendarFeedSettings({ active, createCalendarFeed, revokeCalenda
   const isLocal = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(origin);
 
   return (
-    <div className="flex flex-col gap-3 rounded-lg border border-zinc-200 p-4 dark:border-zinc-800">
-      <p className="text-sm text-zinc-600 dark:text-zinc-400">
+    <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-4 flex flex-col gap-3">
+      <p className="text-sm text-zinc-400">
         Add all your group deadlines to Google Calendar, Apple Calendar or Outlook. Your calendar
         keeps them up to date and alerts you at your reminder times, even without notifications on
         this device.
@@ -52,7 +51,8 @@ export function CalendarFeedSettings({ active, createCalendarFeed, revokeCalenda
 
       {active ? (
         <p className="text-sm">
-          Your calendar link is <span className="font-medium">on</span>. Created {active.created}
+          Your calendar link is <span className="font-semibold text-accent">on</span>. Created{" "}
+          {active.created}
           {active.lastUsed ? `, last checked by a calendar ${active.lastUsed}` : ", not used yet"}.
         </p>
       ) : (
@@ -69,11 +69,7 @@ export function CalendarFeedSettings({ active, createCalendarFeed, revokeCalenda
               Get a new link
             </ConfirmSubmitButton>
           ) : (
-            <button
-              type="submit"
-              disabled={pending}
-              className="rounded-md bg-zinc-900 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-60 dark:bg-zinc-100 dark:text-zinc-900"
-            >
+            <button type="submit" disabled={pending} className="btn btn-primary">
               {pending ? "Creating…" : "Create calendar link"}
             </button>
           )}
@@ -88,14 +84,14 @@ export function CalendarFeedSettings({ active, createCalendarFeed, revokeCalenda
       </div>
 
       {state && !state.ok && (
-        <p role="alert" className="text-sm text-red-700 dark:text-red-400">
+        <p role="alert" className="text-sm text-[#ff9a9a]">
           {state.message}
         </p>
       )}
 
       {showLink && webcal && (
-        <div className="flex flex-col gap-3 rounded-md border border-emerald-300 bg-emerald-50 p-3 text-sm dark:border-emerald-800 dark:bg-emerald-950">
-          <p className="font-medium">
+        <div className="flex flex-col gap-3 rounded-2xl border border-accent/35 bg-accent/8 p-4 text-sm">
+          <p className="font-semibold">
             Copy this link now. It won&apos;t be shown again. Anyone with it can see your group
             deadlines, so don&apos;t share it.
           </p>
@@ -105,7 +101,7 @@ export function CalendarFeedSettings({ active, createCalendarFeed, revokeCalenda
               value={link}
               aria-label="Calendar link"
               onFocus={(e) => e.currentTarget.select()}
-              className="min-w-0 flex-1 rounded-md border border-zinc-300 bg-white px-2 py-1 font-mono text-xs dark:border-zinc-700 dark:bg-zinc-950"
+              className="field min-h-10 min-w-0 flex-1 font-mono text-xs"
             />
             <button
               type="button"
@@ -130,7 +126,7 @@ export function CalendarFeedSettings({ active, createCalendarFeed, revokeCalenda
               Open in Apple Calendar / Outlook
             </a>
           </div>
-          <ul className="list-disc pl-5 text-zinc-700 dark:text-zinc-300">
+          <ul className="list-disc pl-5 text-zinc-300 marker:text-accent">
             <li>
               Google Calendar: or paste the link in Other calendars → + → From URL. Google checks
               for changes every few hours, not instantly.
@@ -141,7 +137,7 @@ export function CalendarFeedSettings({ active, createCalendarFeed, revokeCalenda
             </li>
           </ul>
           {isLocal && (
-            <p className="text-amber-800 dark:text-amber-300">
+            <p className="text-amber-200">
               This is a local test address. Online calendars like Google can&apos;t reach it until
               SYNCORA is hosted.
             </p>

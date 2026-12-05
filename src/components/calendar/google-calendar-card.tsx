@@ -40,33 +40,31 @@ const RESULTS: Record<string, { text: string; ok: boolean }> = {
   error: { text: "Something went wrong while connecting. Please try again.", ok: false },
 };
 
-const button =
-  "rounded-md border border-zinc-300 px-3 py-1 text-sm hover:bg-zinc-100 disabled:opacity-60 dark:border-zinc-700 dark:hover:bg-zinc-900";
-const primary =
-  "inline-block rounded-md bg-zinc-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-zinc-700 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-300";
+const button = "btn min-h-10 px-3.5 text-sm";
+const primary = "btn btn-primary";
 
 /** 8.3 Connect Google Calendar (the same Google account as the login). */
 export function GoogleCalendarCard({ configured, link, result, disconnect, syncNow }: Props) {
   const message = result ? RESULTS[result] : undefined;
 
   return (
-    <div className="flex flex-col gap-3 rounded-lg border border-zinc-200 p-4 dark:border-zinc-800">
-      <h3 className="font-medium">Google Calendar</h3>
+    <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-4 flex flex-col gap-3">
+      <h3 className="font-semibold">Google Calendar</h3>
 
       {message && (
         <p
           role={message.ok ? "status" : "alert"}
-          className={`text-sm ${message.ok ? "text-emerald-700 dark:text-emerald-400" : "text-red-700 dark:text-red-400"}`}
+          className={`text-sm ${message.ok ? "text-accent" : "text-[#ff9a9a]"}`}
         >
           {message.text}
         </p>
       )}
 
       {!configured ? (
-        <p className="text-sm text-zinc-500">Google Calendar isn&apos;t set up on this server.</p>
+        <p className="text-sm text-zinc-400">Google Calendar isn&apos;t set up on this server.</p>
       ) : !link ? (
         <>
-          <p className="text-sm text-zinc-600 dark:text-zinc-400">
+          <p className="text-sm text-zinc-400">
             Adds a &quot;SYNCORA&quot; calendar to the Google account you log in with. Your
             deadlines then appear there and stay up to date by themselves, with alerts at your
             reminder times. SYNCORA can only see and change that one calendar, never your other
@@ -81,7 +79,7 @@ export function GoogleCalendarCard({ configured, link, result, disconnect, syncN
         </>
       ) : link.status === "needs_reconnect" ? (
         <>
-          <p className="text-sm text-amber-800 dark:text-amber-300">
+          <p className="text-sm text-amber-200">
             Google stopped SYNCORA&apos;s access to {link.email} (it was removed in your Google
             account, or it expired). Reconnect to keep your calendar up to date.
           </p>
@@ -99,11 +97,11 @@ export function GoogleCalendarCard({ configured, link, result, disconnect, syncN
       ) : (
         <>
           <p className="text-sm">
-            Connected to <span className="font-medium">{link.email}</span>.{" "}
+            Connected to <span className="font-semibold">{link.email}</span>.{" "}
             {link.lastSynced ? `Last synced ${link.lastSynced}.` : "First sync on its way."}
           </p>
           {link.lastError && (
-            <p className="text-sm text-amber-800 dark:text-amber-300">
+            <p className="text-sm text-amber-200">
               The last sync didn&apos;t finish. It will try again by itself.
             </p>
           )}
