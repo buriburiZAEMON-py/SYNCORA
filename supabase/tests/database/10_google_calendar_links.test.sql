@@ -86,7 +86,8 @@ delete from public.memberships where user_id = '00000000-0000-0000-0000-00000000
 delete from auth.users where id = '00000000-0000-0000-0000-0000000000d2';
 select is((select count(*)::int from public.google_calendar_links where user_id = '00000000-0000-0000-0000-0000000000d2'), 0,
   'deleting an account deletes its Google connection');
-select is((select count(*)::int from public.google_calendar_links), 2, '... and nobody else''s');
+select is((select count(*)::int from public.google_calendar_links where user_id in ('00000000-0000-0000-0000-0000000000d1', '00000000-0000-0000-0000-0000000000d3')), 2,
+  '... and nobody else''s');
 
 select * from finish();
 rollback;
