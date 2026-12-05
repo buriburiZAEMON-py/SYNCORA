@@ -211,6 +211,44 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"event_update_reply_reactions": {
+                  Row: {
+                    "created_at": string,"event_id": string,"group_id": string,"reaction": string,"reply_id": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"event_id": string,"group_id": string,"reaction": string,"reply_id": string,"user_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"event_id"?: string,"group_id"?: string,"reaction"?: string,"reply_id"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "event_update_reply_reactions_event_id_fkey"
+      columns: ["event_id"]
+isOneToOne: false
+      referencedRelation: "events"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "event_update_reply_reactions_group_id_fkey"
+      columns: ["group_id"]
+isOneToOne: false
+      referencedRelation: "groups"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "event_update_reply_reactions_reply_id_fkey"
+      columns: ["reply_id"]
+isOneToOne: false
+      referencedRelation: "event_update_replies"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "event_update_reply_reactions_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"event_updates": {
                   Row: {
                     "author_id": string,"body": string,"created_at": string,"edited_at": string | null,"event_id": string,"group_id": string,"id": string
@@ -747,6 +785,9 @@ isOneToOne: false
                            },
 "set_event_update_reaction":
 { Args: { "p_reaction": string,"p_update_id": string }; Returns: string
+                           },
+"set_event_update_reply_reaction":
+{ Args: { "p_reaction": string,"p_reply_id": string }; Returns: string
                            },
 "set_member_role":
 { Args: { "p_group_id": string,"p_role": Database["public"]['Enums']["membership_role"],"p_user_id": string }; Returns: string
