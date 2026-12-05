@@ -1,4 +1,4 @@
-import { ConfirmSubmitButton } from "@/components/confirm-submit-button";
+import { MessageMenu } from "@/components/events/message-menu";
 import type { GroupRole } from "@/lib/groups/permissions";
 import { formatRelative } from "@/lib/time/format";
 import { canDeleteMessage, canPostUpdate } from "@/lib/updates/permissions";
@@ -25,8 +25,9 @@ export type UpdateMessage = {
   createdAt: string;
   edited: boolean;
 };
+export type ReplyView = UpdateMessage & { reactions: { userId: string; reaction: string }[] };
 export type EventUpdateView = UpdateMessage & {
-  replies: UpdateMessage[];
+  replies: ReplyView[];
   reactions: { userId: string; reaction: string }[];
 };
 type Action = (formData: FormData) => Promise<void>;
@@ -53,6 +54,24 @@ export function LinkifiedText({ text }: { text: string }) {
   );
 }
 
+function MessageHeader({
+  name,
+  createdAt,
+  edited,
+}: {
+  name: string;
+  createdAt: string;
+  edited: boolean;
+}) {
+  return (
+    <p className="text-xs text-zinc-500">
+      <span className="font-medium text-zinc-700 dark:text-zinc-300">{name}</span> ·{" "}
+      {formatRelative(createdAt)}
+      {edited && " · edited"}
+    </p>
+  );
+}
+
 function Hidden({ groupId, eventId }: { groupId: string; eventId: string }) {
   return (
     <>
@@ -64,8 +83,6 @@ function Hidden({ groupId, eventId }: { groupId: string; eventId: string }) {
 
 const smallButton =
   "rounded-md border border-zinc-300 px-2 py-0.5 text-xs hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-900";
-const smallDanger =
-  "rounded-md border border-red-300 px-2 py-0.5 text-xs text-red-700 hover:bg-red-50 dark:border-red-800 dark:text-red-400 dark:hover:bg-red-950";
 
 export function EventUpdates({
   groupId,
@@ -93,6 +110,7 @@ export function EventUpdates({
     editReply: Action;
     deleteReply: Action;
     reactToUpdate: Action;
+    reactToReply: Action;
   };
 }) {
   const canDelete = (authorId: string) =>
@@ -110,7 +128,7 @@ export function EventUpdates({
         </h2>
         <p className="text-xs text-zinc-500">
           News about this deadline from the group owner and admins. Removed once the deadline
-          passes.
+          passes. Right-click or long-press a message to edit, delete or react to a reply.
         </p>
       </div>
 
@@ -165,16 +183,33 @@ export function EventUpdates({
                 id={`update-${u.id}`}
                 className="flex scroll-mt-4 flex-col gap-2 rounded-md bg-zinc-50 p-3 dark:bg-zinc-900"
               >
-                <p className="text-xs text-zinc-500">
-                  <span className="font-medium text-zinc-700 dark:text-zinc-300">
-                    {u.authorName}
-                  </span>{" "}
-                  · {formatRelative(u.createdAt)}
-                  {u.edited && " · edited"}
-                </p>
-                <p className="text-sm break-words whitespace-pre-wrap">
-                  <LinkifiedText text={u.body} />
-                </p>
+                <MessageMenu
+                  label={`Update by ${u.authorName}`}
+                  hidden={{ groupId, eventId, updateId: u.id }}
+                  edit={
+                    u.authorId === meId
+                      ? {
+                          action: actions.editUpdate,
+                          body: u.body,
+                          maxLength: UPDATE_MAX,
+                          multiline: true,
+                        }
+                      : undefined
+                  }
+                  remove={
+                    canDelete(u.authorId)
+                      ? {
+                          action: actions.deleteUpdate,
+                          confirm: "Delete this update and its replies?",
+                        }
+                      : undefined
+                  }
+                >
+                  <MessageHeader name={u.authorName} createdAt={u.createdAt} edited={u.edited} />
+                  <p className="text-sm break-words whitespace-pre-wrap">
+                    <LinkifiedText text={u.body} />
+                  </p>
+                </MessageMenu>
 
                 <form action={actions.reactToUpdate} className="flex flex-wrap gap-1">
                   <Hidden groupId={groupId} eventId={eventId} />
@@ -203,112 +238,69 @@ export function EventUpdates({
                   })}
                 </form>
 
-                {(u.authorId === meId || canDelete(u.authorId)) && (
-                  <div className="flex flex-wrap items-start gap-2">
-                    {u.authorId === meId && (
-                      <details className="w-full sm:w-auto">
-                        <summary className={`${smallButton} inline-block cursor-pointer`}>
-                          Edit
-                        </summary>
-                        <form action={actions.editUpdate} className="mt-2 flex flex-col gap-2">
-                          <Hidden groupId={groupId} eventId={eventId} />
-                          <input type="hidden" name="updateId" value={u.id} />
-                          <label className="sr-only" htmlFor={`edit-${u.id}`}>
-                            Edit update
-                          </label>
-                          <textarea
-                            id={`edit-${u.id}`}
-                            name="body"
-                            required
-                            maxLength={UPDATE_MAX}
-                            rows={3}
-                            defaultValue={u.body}
-                            className="rounded-md border border-zinc-300 bg-transparent p-2 text-sm dark:border-zinc-700"
-                          />
-                          <button type="submit" className={`${smallButton} self-start`}>
-                            Save
-                          </button>
-                        </form>
-                      </details>
-                    )}
-                    {canDelete(u.authorId) && (
-                      <form action={actions.deleteUpdate}>
-                        <Hidden groupId={groupId} eventId={eventId} />
-                        <input type="hidden" name="updateId" value={u.id} />
-                        <ConfirmSubmitButton
-                          confirmMessage="Delete this update and its replies?"
-                          className={smallDanger}
-                        >
-                          Delete
-                        </ConfirmSubmitButton>
-                      </form>
-                    )}
-                  </div>
-                )}
-
                 {u.replies.length > 0 && (
                   <ul
                     aria-label="Replies"
                     className="ml-3 flex flex-col gap-2 border-l-2 border-zinc-200 pl-3 dark:border-zinc-700"
                   >
-                    {u.replies.map((r) => (
-                      <li key={r.id} className="text-sm">
-                        <p className="text-xs text-zinc-500">
-                          <span className="font-medium text-zinc-700 dark:text-zinc-300">
-                            {r.authorName}
-                          </span>{" "}
-                          · {formatRelative(r.createdAt)}
-                          {r.edited && " · edited"}
-                        </p>
-                        <p className="break-words">
-                          <LinkifiedText text={r.body} />
-                        </p>
-                        {(r.authorId === meId || canDelete(r.authorId)) && (
-                          <div className="mt-1 flex flex-wrap items-start gap-2">
-                            {r.authorId === meId && (
-                              <details>
-                                <summary className={`${smallButton} inline-block cursor-pointer`}>
-                                  Edit
-                                </summary>
-                                <form
-                                  action={actions.editReply}
-                                  className="mt-1 flex flex-wrap gap-2"
+                    {u.replies.map((r) => {
+                      const replyCounts = new Map<string, number>();
+                      for (const x of r.reactions)
+                        replyCounts.set(x.reaction, (replyCounts.get(x.reaction) ?? 0) + 1);
+                      const myReplyReaction =
+                        r.reactions.find((x) => x.userId === meId)?.reaction ?? null;
+                      return (
+                        <li key={r.id} id={`reply-${r.id}`} className="scroll-mt-4 text-sm">
+                          <MessageMenu
+                            label={`Reply by ${r.authorName}`}
+                            hidden={{ groupId, eventId, replyId: r.id }}
+                            react={{ action: actions.reactToReply, mine: myReplyReaction }}
+                            edit={
+                              r.authorId === meId
+                                ? {
+                                    action: actions.editReply,
+                                    body: r.body,
+                                    maxLength: REPLY_MAX,
+                                    multiline: false,
+                                  }
+                                : undefined
+                            }
+                            remove={
+                              canDelete(r.authorId)
+                                ? { action: actions.deleteReply, confirm: "Delete this reply?" }
+                                : undefined
+                            }
+                          >
+                            <MessageHeader
+                              name={r.authorName}
+                              createdAt={r.createdAt}
+                              edited={r.edited}
+                            />
+                            <p className="break-words">
+                              <LinkifiedText text={r.body} />
+                            </p>
+                          </MessageMenu>
+                          {replyCounts.size > 0 && (
+                            <p className="mt-1 flex flex-wrap gap-1" aria-label="Reactions">
+                              {REACTIONS.filter((x) => replyCounts.has(x.key)).map((x) => (
+                                <span
+                                  key={x.key}
+                                  aria-label={`${x.label} ${replyCounts.get(x.key)}${myReplyReaction === x.key ? " (including you)" : ""}`}
+                                  className={`rounded-full border px-1.5 text-xs ${
+                                    myReplyReaction === x.key
+                                      ? "border-sky-500 bg-sky-100 dark:bg-sky-950"
+                                      : "border-zinc-200 dark:border-zinc-700"
+                                  }`}
                                 >
-                                  <Hidden groupId={groupId} eventId={eventId} />
-                                  <input type="hidden" name="replyId" value={r.id} />
-                                  <label className="sr-only" htmlFor={`edit-reply-${r.id}`}>
-                                    Edit reply
-                                  </label>
-                                  <input
-                                    id={`edit-reply-${r.id}`}
-                                    name="body"
-                                    required
-                                    maxLength={REPLY_MAX}
-                                    defaultValue={r.body}
-                                    className="min-w-0 flex-1 rounded-md border border-zinc-300 bg-transparent px-2 py-1 dark:border-zinc-700"
-                                  />
-                                  <button type="submit" className={smallButton}>
-                                    Save
-                                  </button>
-                                </form>
-                              </details>
-                            )}
-                            {canDelete(r.authorId) && (
-                              <form action={actions.deleteReply}>
-                                <Hidden groupId={groupId} eventId={eventId} />
-                                <input type="hidden" name="replyId" value={r.id} />
-                                <ConfirmSubmitButton
-                                  confirmMessage="Delete this reply?"
-                                  className={smallDanger}
-                                >
-                                  Delete
-                                </ConfirmSubmitButton>
-                              </form>
-                            )}
-                          </div>
-                        )}
-                      </li>
-                    ))}
+                                  <span aria-hidden>{x.emoji}</span>{" "}
+                                  <span className="tabular-nums">{replyCounts.get(x.key)}</span>
+                                </span>
+                              ))}
+                            </p>
+                          )}
+                        </li>
+                      );
+                    })}
                   </ul>
                 )}
 

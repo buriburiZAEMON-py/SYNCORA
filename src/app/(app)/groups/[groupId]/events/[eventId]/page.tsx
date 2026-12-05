@@ -28,6 +28,7 @@ import {
   editReply,
   editUpdate,
   postUpdate,
+  reactToReply,
   reactToUpdate,
   replyToUpdate,
 } from "./update-actions";
@@ -94,7 +95,7 @@ export default async function EventPage({
       supabase
         .from("event_updates")
         .select(
-          "id, author_id, body, created_at, edited_at, author:profiles!event_updates_author_id_fkey(display_name), event_update_replies(id, author_id, body, created_at, edited_at, author:profiles!event_update_replies_author_id_fkey(display_name)), event_update_reactions(user_id, reaction)",
+          "id, author_id, body, created_at, edited_at, author:profiles!event_updates_author_id_fkey(display_name), event_update_replies(id, author_id, body, created_at, edited_at, author:profiles!event_update_replies_author_id_fkey(display_name), event_update_reply_reactions(user_id, reaction)), event_update_reactions(user_id, reaction)",
         )
         .eq("event_id", event.id)
         .order("created_at", { ascending: false })
@@ -150,6 +151,10 @@ export default async function EventPage({
         body: r.body,
         createdAt: r.created_at,
         edited: !!r.edited_at,
+        reactions: r.event_update_reply_reactions.map((x) => ({
+          userId: x.user_id,
+          reaction: x.reaction,
+        })),
       })),
     reactions: u.event_update_reactions.map((r) => ({ userId: r.user_id, reaction: r.reaction })),
   }));
@@ -233,6 +238,7 @@ export default async function EventPage({
             editReply,
             deleteReply,
             reactToUpdate,
+            reactToReply,
           }}
         />
       )}

@@ -5,6 +5,7 @@ import { canDeleteMessage, canPostUpdate } from "@/lib/updates/permissions";
 import {
   linkify,
   REACTIONS,
+  reactReplySchema,
   reactSchema,
   replyBodySchema,
   updateBodySchema,
@@ -83,6 +84,18 @@ describe("9A reactions", () => {
     expect(
       reactSchema.safeParse({ groupId: G, eventId: E, updateId: U, reaction: "🔥" }).success,
     ).toBe(false);
+  });
+});
+
+describe("9A reactions on replies", () => {
+  it("same six, or empty to remove", () => {
+    const base = { groupId: G, eventId: E, replyId: U };
+    expect(reactReplySchema.parse({ ...base, reaction: "pray" }).reaction).toBe("pray");
+    expect(reactReplySchema.parse({ ...base, reaction: "" }).reaction).toBeNull();
+    expect(reactReplySchema.safeParse({ ...base, reaction: "heart" }).success).toBe(false);
+    expect(reactReplySchema.safeParse({ ...base, replyId: "x", reaction: "like" }).success).toBe(
+      false,
+    );
   });
 });
 

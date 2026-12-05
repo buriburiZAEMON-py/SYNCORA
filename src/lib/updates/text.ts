@@ -80,6 +80,13 @@ export function linkify(text: string): TextPart[] {
   return parts;
 }
 
+/** Same, for a reaction to a reply. */
+export const reactReplySchema = z.object({
+  ...ids,
+  replyId: uuid,
+  reaction: z.union([reactionSchema, z.literal("").transform(() => null)]),
+});
+
 /** Shown after an action (?update=<status>). */
 export const UPDATE_MESSAGES: Record<string, string> = {
   posted: "Update posted. Everyone in the group is notified.",

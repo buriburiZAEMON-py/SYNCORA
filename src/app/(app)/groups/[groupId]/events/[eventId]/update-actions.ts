@@ -1,5 +1,6 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { inngest, updatePosted } from "@/inngest/client";
@@ -8,6 +9,7 @@ import {
   editReplySchema,
   editUpdateSchema,
   postUpdateSchema,
+  reactReplySchema,
   reactSchema,
   replyIdSchema,
   replySchema,
@@ -20,6 +22,8 @@ import {
  * Then back to the event's Updates section with a status message.
  */
 function back(groupId: string, eventId: string, status: string): never {
+  // Fresh data for the page (a redirect that only changes the #fragment would not redraw it).
+  revalidatePath(`/groups/${groupId}/events/${eventId}`);
   redirect(`/groups/${groupId}/events/${eventId}?update=${encodeURIComponent(status)}#updates`);
 }
 
@@ -129,7 +133,29 @@ export async function reactToUpdate(formData: FormData): Promise<void> {
   const status = data ?? "not_found";
   // Reacting is quick: no banner for it.
   if (status === "set" || status === "removed") {
+    revalidatePath(`/groups/${groupId}/events/${eventId}`);
     redirect(`/groups/${groupId}/events/${eventId}#update-${updateId}`);
+  }
+  back(groupId, eventId, status);
+}
+
+/** Set, change or (reaction = "") remove your own reaction to a reply. */
+export async function reactToReply(formData: FormData): Promise<void> {
+  const supabase = await signedIn();
+  const parsed = reactReplySchema.safeParse(
+    fields(formData, ["groupId", "eventId", "replyId", "reaction"]),
+  );
+  if (!parsed.success) return invalid(formData);
+  const { groupId, eventId, replyId, reaction } = parsed.data;
+  const { data } = await supabase.rpc("set_event_update_reply_reaction", {
+    p_reply_id: replyId,
+    // null removes the reaction.
+    p_reaction: reaction as string,
+  });
+  const status = data ?? "not_found";
+  if (status === "set" || status === "removed") {
+    revalidatePath(`/groups/${groupId}/events/${eventId}`);
+    redirect(`/groups/${groupId}/events/${eventId}#reply-${replyId}`);
   }
   back(groupId, eventId, status);
 }
