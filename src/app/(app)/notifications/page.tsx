@@ -42,7 +42,11 @@ export default async function NotificationsPage({
       .limit(50),
   ]);
   if (error) throw new Error("Could not load reminders.");
-  const items = notifications ?? [];
+  // 9A Update notifications disappear once their event is over (then the purge deletes them).
+  const nowIso = new Date().toISOString();
+  const items = (notifications ?? []).filter(
+    (n) => n.kind !== "update" || (n.events?.deadline_at ?? "") > nowIso,
+  );
   const unread = items.filter((n) => !n.read_at).length;
 
   // Snooze buttons: only on the newest reminder per event, if you haven't finished it.
@@ -103,6 +107,11 @@ export default async function NotificationsPage({
                 />
                 <div className="min-w-0 flex-1">
                   <p className={`truncate ${n.read_at ? "" : "font-semibold"}`}>
+                    {n.kind === "update" && (
+                      <span className="mr-2 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-medium text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+                        Update
+                      </span>
+                    )}
                     {n.kind === "digest" && (
                       <span className="mr-2 rounded bg-violet-100 px-1.5 py-0.5 text-xs font-medium text-violet-800 dark:bg-violet-950 dark:text-violet-200">
                         Weekly

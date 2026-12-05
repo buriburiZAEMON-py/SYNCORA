@@ -6,6 +6,7 @@ import { notFound, redirect } from "next/navigation";
 import { ConfirmSubmitButton } from "@/components/confirm-submit-button";
 import { Countdown } from "@/components/events/countdown";
 import { EventForm } from "@/components/events/event-form";
+import { EventUpdates, type EventUpdateView } from "@/components/events/event-updates";
 import { LiveGroupRefresh } from "@/components/live-group-refresh";
 import { getCurrentUser } from "@/lib/auth/current-user";
 import { buildStatus, NUDGE_MESSAGES } from "@/lib/events/status";
@@ -16,16 +17,27 @@ import { getMyTimezone } from "@/lib/profiles/queries";
 import { availableSnoozes, SNOOZE_MESSAGES } from "@/lib/reminders/snooze";
 import { formatInZone, formatOffset, reminderTime, toLocalInputValue } from "@/lib/time/deadline";
 import { formatRelative } from "@/lib/time/format";
+import { UPDATE_MESSAGES } from "@/lib/updates/text";
 import { uuidSchema } from "@/lib/validation/groups";
 
 import { cancelSnooze, deleteEvent, snoozeReminders, updateEvent } from "./actions";
 import { StatusPanel } from "./status-panel";
+import {
+  deleteReply,
+  deleteUpdate,
+  editReply,
+  editUpdate,
+  postUpdate,
+  reactToUpdate,
+  replyToUpdate,
+} from "./update-actions";
 
 export const metadata: Metadata = { title: "Event · SYNCORA" };
 
 /**
  * Event page: deadline in the viewer's timezone and countdown (4.3), who has finished, done,
- * nudge and assignments (5.1-5.4), reminder rules (4.5), edit/delete (4.4), live updates (5.5).
+ * nudge and assignments (5.1-5.4), reminder rules (4.5), edit/delete (4.4), live updates (5.5),
+ * Event Updates (9A).
  */
 export default async function EventPage({
   params,
@@ -52,32 +64,42 @@ export default async function EventPage({
   if (error) throw new Error("Could not load the event.");
   if (!event) notFound();
 
-  const [role, timezone, members, completions, assignments, nudges, snooze] = await Promise.all([
-    getMyRole(supabase, event.group_id, user.id),
-    getMyTimezone(supabase, user.id),
-    supabase
-      .from("memberships")
-      .select("user_id, profiles(display_name)")
-      .eq("group_id", event.group_id),
-    supabase.from("completions").select("user_id, done_at").eq("event_id", event.id),
-    supabase.from("event_assignments").select("user_id, note").eq("event_id", event.id),
-    // RLS: you only see nudges you sent or received; keep the ones sent to you.
-    supabase
-      .from("nudges")
-      .select("id, created_at, sender:profiles!nudges_from_user_fkey(display_name)")
-      .eq("event_id", event.id)
-      .eq("to_user", user.id)
-      .order("created_at", { ascending: false })
-      .limit(3),
-    // 9.3 RLS: only your own snooze.
-    supabase
-      .from("snoozes")
-      .select("until")
-      .eq("event_id", event.id)
-      .eq("user_id", user.id)
-      .is("delivered_at", null)
-      .maybeSingle(),
-  ]);
+  const [role, timezone, members, completions, assignments, nudges, snooze, updates] =
+    await Promise.all([
+      getMyRole(supabase, event.group_id, user.id),
+      getMyTimezone(supabase, user.id),
+      supabase
+        .from("memberships")
+        .select("user_id, role, profiles(display_name)")
+        .eq("group_id", event.group_id),
+      supabase.from("completions").select("user_id, done_at").eq("event_id", event.id),
+      supabase.from("event_assignments").select("user_id, note").eq("event_id", event.id),
+      // RLS: you only see nudges you sent or received; keep the ones sent to you.
+      supabase
+        .from("nudges")
+        .select("id, created_at, sender:profiles!nudges_from_user_fkey(display_name)")
+        .eq("event_id", event.id)
+        .eq("to_user", user.id)
+        .order("created_at", { ascending: false })
+        .limit(3),
+      // 9.3 RLS: only your own snooze.
+      supabase
+        .from("snoozes")
+        .select("until")
+        .eq("event_id", event.id)
+        .eq("user_id", user.id)
+        .is("delivered_at", null)
+        .maybeSingle(),
+      // 9A RLS: members only, and only while the deadline has not passed. Newest first.
+      supabase
+        .from("event_updates")
+        .select(
+          "id, author_id, body, created_at, edited_at, author:profiles!event_updates_author_id_fkey(display_name), event_update_replies(id, author_id, body, created_at, edited_at, author:profiles!event_update_replies_author_id_fkey(display_name)), event_update_reactions(user_id, reaction)",
+        )
+        .eq("event_id", event.id)
+        .order("created_at", { ascending: false })
+        .limit(50),
+    ]);
   if (!role) notFound();
   const canManage = canManageEvent(role, event.created_by === user.id);
 
@@ -106,6 +128,31 @@ export default async function EventPage({
   const myNudges = meDone ? [] : (nudges.data ?? []);
   const mySnooze = snooze.data && DateTime.fromISO(snooze.data.until) > now ? snooze.data : null;
   const snoozeChoices = meDone || isPast ? [] : availableSnoozes(event.deadline_at, timezone, now);
+
+  // 9A Event Updates.
+  if (updates.error) throw new Error("Could not load the updates.");
+  const roles = Object.fromEntries((members.data ?? []).map((m) => [m.user_id, m.role]));
+  const updateKey = Array.isArray(query.update) ? query.update[0] : query.update;
+  const updateMessage = updateKey ? (UPDATE_MESSAGES[updateKey] ?? null) : null;
+  const updateViews: EventUpdateView[] = (updates.data ?? []).map((u) => ({
+    id: u.id,
+    authorId: u.author_id,
+    authorName: u.author?.display_name || "Former member",
+    body: u.body,
+    createdAt: u.created_at,
+    edited: !!u.edited_at,
+    replies: [...u.event_update_replies]
+      .sort((a, b) => a.created_at.localeCompare(b.created_at))
+      .map((r) => ({
+        id: r.id,
+        authorId: r.author_id,
+        authorName: r.author?.display_name || "Former member",
+        body: r.body,
+        createdAt: r.created_at,
+        edited: !!r.edited_at,
+      })),
+    reactions: u.event_update_reactions.map((r) => ({ userId: r.user_id, reaction: r.reaction })),
+  }));
 
   return (
     <section className="flex flex-col gap-6">
@@ -164,6 +211,31 @@ export default async function EventPage({
           <Countdown deadline={event.deadline_at} nowIso={nowIso} />
         </p>
       </div>
+
+      {isPast ? (
+        <p className="text-sm text-zinc-500">
+          This event is over, so its updates have been removed.
+        </p>
+      ) : (
+        <EventUpdates
+          groupId={event.group_id}
+          eventId={event.id}
+          meId={user.id}
+          myRole={role}
+          roles={roles}
+          updates={updateViews}
+          message={updateMessage}
+          actions={{
+            postUpdate,
+            editUpdate,
+            deleteUpdate,
+            replyToUpdate,
+            editReply,
+            deleteReply,
+            reactToUpdate,
+          }}
+        />
+      )}
 
       <StatusPanel
         groupId={event.group_id}

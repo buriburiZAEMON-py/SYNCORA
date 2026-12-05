@@ -169,10 +169,15 @@ describe("service worker: escalated reminders (9.2)", () => {
 describe("service worker: snooze button (9.3)", () => {
   it("offers Snooze 3 hours on reminders about an event", async () => {
     const sw = loadWorker();
-    await sw.fire("push", pushEvent({ title: "x", url: eventUrl }));
+    await sw.fire("push", pushEvent({ title: "x", url: eventUrl, snooze: true }));
     expect(sw.shown[0]?.options.actions).toEqual([
       { action: "snooze-3h", title: "Snooze 3 hours" },
     ]);
+  });
+  it("no snooze button on an event update (9A), even though it links to the event", async () => {
+    const sw = loadWorker();
+    await sw.fire("push", pushEvent({ title: "Update · x", url: eventUrl }));
+    expect(sw.shown[0]?.options.actions).toBeUndefined();
   });
   it("no snooze button on other notifications (e.g. the weekly summary)", async () => {
     const sw = loadWorker();
