@@ -6,6 +6,9 @@
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
 
+// The event a notification is about, from its in-app link (/groups/<g>/events/<e>).
+const EVENT_PATH = /^\/groups\/[0-9a-f-]{36}\/events\/([0-9a-f-]{36})$/;
+
 // Only in-app paths may be opened (never an outside site).
 function safePath(path) {
   return typeof path === "string" && /^\/[A-Za-z0-9/_-]*$/.test(path) && !path.startsWith("//")
@@ -29,11 +32,55 @@ self.addEventListener("push", (event) => {
   };
   // Same tag = a repeated push replaces the earlier one instead of stacking.
   if (typeof data.tag === "string" && data.tag) options.tag = data.tag.slice(0, 64);
+  // 9.2 Escalated reminder: stays on screen and alerts again even if replacing an older one.
+  if (data.urgent === true) {
+    options.requireInteraction = true;
+    if (options.tag) options.renotify = true;
+  }
+  // 9.3 Reminders about an event can be snoozed straight from the notification.
+  if (EVENT_PATH.test(options.data.url)) {
+    options.actions = [{ action: "snooze-3h", title: "Snooze 3 hours" }];
+  }
   event.waitUntil(self.registration.showNotification(title, options));
 });
 
+// 9.3 "Snooze 3 hours" button: snooze on the server (signed-in cookie, same origin).
+async function snoozeFromNotification(url) {
+  const match = EVENT_PATH.exec(url);
+  if (!match) return false;
+  try {
+    const res = await fetch("/api/snooze", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ eventId: match[1], option: "3h" }),
+    });
+    const body = await res.json().catch(() => ({}));
+    return body.status === "snoozed";
+  } catch {
+    return false;
+  }
+}
+
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
+  if (event.action === "snooze-3h") {
+    const path = safePath(event.notification.data && event.notification.data.url);
+    event.waitUntil(
+      snoozeFromNotification(path).then((ok) =>
+        ok
+          ? self.registration.showNotification("Snoozed for 3 hours", {
+              body: "You'll get one reminder then, if you haven't finished.",
+              icon: "/icons/icon-192.png",
+              badge: "/icons/badge-96.png",
+              tag: "snooze-confirm",
+              data: { url: path },
+            })
+          : self.clients.openWindow(new URL(path, self.location.origin).href),
+      ),
+    );
+    return;
+  }
   const url = new URL(
     safePath(event.notification.data && event.notification.data.url),
     self.location.origin,

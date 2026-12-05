@@ -5,11 +5,11 @@ import { sendNotification } from "web-push";
 import { publicEnv } from "@/lib/env";
 import { getPushEnv } from "@/lib/env.server";
 import { classifyPushError, pushErrorReason, type PushOutcome } from "@/lib/notify/outcome";
-import { buildPushMessage, pushTopic } from "@/lib/notify/payload";
+import { buildPushMessage, pushTopic, type PushMessage } from "@/lib/notify/payload";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 /**
- * Web push sender (rules.md §12). Runs only inside the Inngest reminder function.
+ * Web push sender (rules.md §12). Runs only inside Inngest functions.
  * Endpoints and keys stay in memory here: never logged, never returned from a step.
  */
 
@@ -18,28 +18,17 @@ const PUSH_TTL_SECONDS = 12 * 60 * 60;
 const SEND_TIMEOUT_MS = 10_000;
 const PARALLEL_SENDS = 10;
 
-type Target = {
-  reminder_id: string;
-  channel_id: string;
-  endpoint: string;
-  p256dh: string;
-  auth: string;
-  title: string;
-  body: string;
-  link: string | null;
-};
+type Device = { channel_id: string; endpoint: string; p256dh: string; auth: string };
 
-async function sendOne(target: Target): Promise<{ outcome: PushOutcome; reason?: string }> {
+async function sendOne(
+  device: Device,
+  message: PushMessage,
+  topicId: string,
+): Promise<{ outcome: PushOutcome; reason?: string }> {
   const { VAPID_PRIVATE_KEY, VAPID_SUBJECT } = getPushEnv();
-  const message = buildPushMessage({
-    title: target.title,
-    body: target.body,
-    link: target.link,
-    reminderId: target.reminder_id,
-  });
   try {
     await sendNotification(
-      { endpoint: target.endpoint, keys: { p256dh: target.p256dh, auth: target.auth } },
+      { endpoint: device.endpoint, keys: { p256dh: device.p256dh, auth: device.auth } },
       JSON.stringify(message),
       {
         vapidDetails: {
@@ -49,7 +38,7 @@ async function sendOne(target: Target): Promise<{ outcome: PushOutcome; reason?:
         },
         TTL: PUSH_TTL_SECONDS,
         urgency: "high",
-        topic: pushTopic(target.reminder_id),
+        topic: pushTopic(topicId),
         timeout: SEND_TIMEOUT_MS,
       },
     );
@@ -57,6 +46,46 @@ async function sendOne(target: Target): Promise<{ outcome: PushOutcome; reason?:
   } catch (error) {
     return { outcome: classifyPushError(error), reason: pushErrorReason(error) };
   }
+}
+
+/**
+ * Send to many devices, 10 at a time. Groups outcomes per key (a person's reminder, or one
+ * notification) and collects devices the push service says are gone.
+ */
+async function sendAll<T extends Device>(
+  targets: T[],
+  keyOf: (t: T) => string,
+  messageOf: (t: T) => PushMessage,
+) {
+  const outcomes = new Map<string, PushOutcome[]>();
+  const deadChannels: string[] = [];
+  const reasons = new Set<string>();
+  for (let i = 0; i < targets.length; i += PARALLEL_SENDS) {
+    const batch = targets.slice(i, i + PARALLEL_SENDS);
+    const results = await Promise.all(batch.map((t) => sendOne(t, messageOf(t), keyOf(t))));
+    batch.forEach((t, j) => {
+      const outcome = results[j]?.outcome ?? "retry";
+      const reason = results[j]?.reason;
+      if (outcome === "retry" && reason) reasons.add(reason);
+      if (outcome === "gone") deadChannels.push(t.channel_id);
+      outcomes.set(keyOf(t), [...(outcomes.get(keyOf(t)) ?? []), outcome]);
+    });
+  }
+  return { outcomes, deadChannels, reasons };
+}
+
+/** Per key: sent if any device accepted it, retry if any may still work, else no device. */
+function summarize(list: PushOutcome[]): "sent" | "retry" | "no_device" {
+  if (list.includes("sent")) return "sent";
+  if (list.includes("retry")) return "retry";
+  return "no_device";
+}
+
+function retryError(count: number, reasons: Set<string>): Error {
+  // Counts only (no endpoints). Inngest retries the step; sent ones are not resent.
+  return new Error(
+    `${count} push(es) not delivered yet (${[...reasons].join(", ") || "unknown"}); retrying`,
+  );
 }
 
 export type PushStepResult = {
@@ -80,29 +109,29 @@ export async function sendReminderPushes(ruleId: string, sendAt: string): Promis
     p_send_at: sendAt,
   });
   if (error) throw new Error(`claim_push_targets failed (${error.code})`);
-  const targets: Target[] = data ?? [];
+  const targets = data ?? [];
 
-  const outcomes = new Map<string, PushOutcome[]>();
-  const deadChannels: string[] = [];
-  const reasons = new Set<string>();
-  for (let i = 0; i < targets.length; i += PARALLEL_SENDS) {
-    const batch = targets.slice(i, i + PARALLEL_SENDS);
-    const results = await Promise.all(batch.map(sendOne));
-    batch.forEach((t, j) => {
-      const outcome = results[j]?.outcome ?? "retry";
-      const reason = results[j]?.reason;
-      if (outcome === "retry" && reason) reasons.add(reason);
-      if (outcome === "gone") deadChannels.push(t.channel_id);
-      outcomes.set(t.reminder_id, [...(outcomes.get(t.reminder_id) ?? []), outcome]);
-    });
-  }
+  const { outcomes, deadChannels, reasons } = await sendAll(
+    targets,
+    (t) => t.reminder_id,
+    (t) =>
+      buildPushMessage({
+        title: t.title,
+        body: t.body,
+        link: t.link,
+        tag: `reminder-${t.reminder_id}`,
+        // 9.2 Escalation level 2+ stays on screen until dismissed.
+        urgent: t.urgent,
+      }),
+  );
 
   const sent: string[] = [];
   const noDevice: string[] = [];
   let retrying = 0;
   for (const [reminderId, list] of outcomes) {
-    if (list.includes("sent")) sent.push(reminderId);
-    else if (list.includes("retry")) retrying += 1;
+    const result = summarize(list);
+    if (result === "sent") sent.push(reminderId);
+    else if (result === "retry") retrying += 1;
     else noDevice.push(reminderId);
   }
 
@@ -113,12 +142,7 @@ export async function sendReminderPushes(ruleId: string, sendAt: string): Promis
   });
   if (recordError) throw new Error(`record_push_results failed (${recordError.code})`);
 
-  if (retrying > 0) {
-    // Counts only (no endpoints). Inngest retries the step; sent ones are not resent.
-    throw new Error(
-      `${retrying} push(es) not delivered yet (${[...reasons].join(", ") || "unknown"}); retrying`,
-    );
-  }
+  if (retrying > 0) throw retryError(retrying, reasons);
   return {
     people: outcomes.size,
     sent: sent.length,
@@ -126,4 +150,39 @@ export async function sendReminderPushes(ruleId: string, sendAt: string): Promis
     retrying,
     devicesRemoved: deadChannels.length,
   };
+}
+
+/**
+ * 9.3 + 9.4 Push one notification (a snoozed reminder or a weekly digest) to its owner's
+ * devices. Same claim -> send -> record pattern: a retry never sends a second copy.
+ */
+export async function sendNotificationPush(
+  notificationId: string,
+): Promise<{ result: "sent" | "no_device" | "skipped"; devicesRemoved: number }> {
+  const supabase = createAdminClient();
+  const { data, error } = await supabase.rpc("claim_notification_push", {
+    p_notification_id: notificationId,
+  });
+  if (error) throw new Error(`claim_notification_push failed (${error.code})`);
+  const targets = data ?? [];
+  if (targets.length === 0) return { result: "skipped", devicesRemoved: 0 };
+
+  const { outcomes, deadChannels, reasons } = await sendAll(
+    targets,
+    () => notificationId,
+    (t) =>
+      buildPushMessage({ title: t.title, body: t.body, link: t.link, tag: `n-${notificationId}` }),
+  );
+  const result = summarize(outcomes.get(notificationId) ?? []);
+
+  const { error: recordError } = await supabase.rpc("record_notification_push", {
+    p_notification_id: notificationId,
+    // A retry leaves it pending (nothing recorded but the dead devices).
+    p_outcome: result === "retry" ? "retry" : result,
+    p_dead_channels: deadChannels,
+  });
+  if (recordError) throw new Error(`record_notification_push failed (${recordError.code})`);
+
+  if (result === "retry") throw retryError(1, reasons);
+  return { result, devicesRemoved: deadChannels.length };
 }

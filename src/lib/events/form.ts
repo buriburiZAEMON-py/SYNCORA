@@ -15,6 +15,8 @@ export type EventInput = {
   description: string;
   deadlineUtc: string;
   offsets: number[];
+  category: string | null;
+  escalate: boolean;
 };
 
 function fields(formData: FormData) {
@@ -25,6 +27,8 @@ function fields(formData: FormData) {
     description: formData.get("description") ?? "",
     deadlineLocal: formData.get("deadlineLocal"),
     offsets: formData.getAll("offsets"),
+    category: formData.get("category") ?? "",
+    escalate: formData.get("escalate"),
   };
 }
 
@@ -78,6 +82,8 @@ export function parseEventForm(
       description: parsed.data.description,
       deadlineUtc: deadline.utc.toISO() ?? "",
       offsets: parsed.data.offsets,
+      category: parsed.data.category,
+      escalate: parsed.data.escalate,
     },
   };
 }

@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { EVENT_CATEGORIES } from "@/lib/events/templates";
 import { uuidSchema } from "@/lib/validation/groups";
 
 /** Reminder offsets offered in the UI (minutes before the deadline). */
@@ -31,6 +32,16 @@ const eventFields = {
       "Pick reminder times from the list.",
     )
     .transform((list) => [...new Set(list)].sort((a, b) => b - a)),
+  // 9.1 Template key, or "" for none.
+  category: z
+    .union([z.enum(EVENT_CATEGORIES), z.literal("")])
+    .default("")
+    .transform((c) => (c === "" ? null : c)),
+  // 9.2 Checkbox: present ("on") when ticked.
+  escalate: z
+    .union([z.literal("on"), z.null()])
+    .default(null)
+    .transform((v) => v === "on"),
 };
 
 export const createEventSchema = z.object({ groupId: uuidSchema, ...eventFields });
