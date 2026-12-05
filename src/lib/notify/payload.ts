@@ -11,6 +11,8 @@ export type PushMessage = {
   tag: string;
   /** 9.2 Escalated reminder: stays on screen until the user acts on it. */
   urgent?: true;
+  /** 9.3 A reminder that can be snoozed from the notification (not updates or digests). */
+  snooze?: true;
 };
 
 const IN_APP_PATH = /^\/[A-Za-z0-9/_-]*$/;
@@ -26,6 +28,7 @@ export function buildPushMessage(input: {
   link: string | null;
   tag: string;
   urgent?: boolean;
+  snooze?: boolean;
 }): PushMessage {
   return {
     title: input.title.slice(0, 120) || "SYNCORA",
@@ -33,6 +36,7 @@ export function buildPushMessage(input: {
     url: safeInAppPath(input.link),
     tag: input.tag.slice(0, 64),
     ...(input.urgent ? { urgent: true as const } : {}),
+    ...(input.snooze ? { snooze: true as const } : {}),
   };
 }
 

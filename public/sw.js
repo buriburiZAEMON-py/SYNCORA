@@ -38,7 +38,7 @@ self.addEventListener("push", (event) => {
     if (options.tag) options.renotify = true;
   }
   // 9.3 Reminders about an event can be snoozed straight from the notification.
-  if (EVENT_PATH.test(options.data.url)) {
+  if (data.snooze === true && EVENT_PATH.test(options.data.url)) {
     options.actions = [{ action: "snooze-3h", title: "Snooze 3 hours" }];
   }
   event.waitUntil(self.registration.showNotification(title, options));

@@ -122,6 +122,7 @@ export async function sendReminderPushes(ruleId: string, sendAt: string): Promis
         tag: `reminder-${t.reminder_id}`,
         // 9.2 Escalation level 2+ stays on screen until dismissed.
         urgent: t.urgent,
+        snooze: true,
       }),
   );
 
@@ -158,6 +159,7 @@ export async function sendReminderPushes(ruleId: string, sendAt: string): Promis
  */
 export async function sendNotificationPush(
   notificationId: string,
+  options: { snooze?: boolean } = {},
 ): Promise<{ result: "sent" | "no_device" | "skipped"; devicesRemoved: number }> {
   const supabase = createAdminClient();
   const { data, error } = await supabase.rpc("claim_notification_push", {
@@ -171,7 +173,13 @@ export async function sendNotificationPush(
     targets,
     () => notificationId,
     (t) =>
-      buildPushMessage({ title: t.title, body: t.body, link: t.link, tag: `n-${notificationId}` }),
+      buildPushMessage({
+        title: t.title,
+        body: t.body,
+        link: t.link,
+        tag: `n-${notificationId}`,
+        snooze: options.snooze,
+      }),
   );
   const result = summarize(outcomes.get(notificationId) ?? []);
 
