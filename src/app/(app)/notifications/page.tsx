@@ -71,15 +71,17 @@ export default async function NotificationsPage({
   }
 
   return (
-    <section className="mx-auto flex w-full max-w-3xl flex-col gap-4">
-      <div className="flex items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold">Reminders</h1>
+    <section className="mx-auto flex w-full max-w-3xl flex-col gap-5">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-4xl font-bold tracking-tight">Reminders</h1>
+          <p className="mt-1 text-sm text-zinc-400">
+            {unread > 0 ? `${unread} unread` : "You're all caught up."}
+          </p>
+        </div>
         {unread > 0 && (
           <form action={markAllRead}>
-            <button
-              type="submit"
-              className="rounded-md border border-zinc-300 px-3 py-1.5 text-sm hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-900"
-            >
+            <button type="submit" className="btn min-h-10 px-4 text-sm">
               Mark all as read
             </button>
           </form>
@@ -87,40 +89,40 @@ export default async function NotificationsPage({
       </div>
 
       {snoozeMessage && (
-        <p role="status" className="rounded-md bg-zinc-100 p-3 text-sm dark:bg-zinc-900">
+        <p role="status" className="glass rounded-2xl! px-4 py-3 text-sm">
           {snoozeMessage}
         </p>
       )}
 
       {items.length === 0 ? (
-        <p className="text-zinc-600 dark:text-zinc-400">
+        <p className="glass p-6 text-center text-zinc-400">
           No reminders yet. They appear here at the times set on each event.
         </p>
       ) : (
-        <ul className="flex flex-col divide-y divide-zinc-200 rounded-lg border border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
+        <ul className="flex flex-col gap-3">
           {items.map((n) => {
             const content = (
-              <div className="flex items-start gap-3 p-3">
+              <div className="flex items-start gap-3.5 p-4">
                 <span
                   aria-hidden
-                  className={`mt-2 size-2 shrink-0 rounded-full ${n.read_at ? "bg-transparent" : "bg-sky-600"}`}
+                  className={`mt-2 size-2.5 shrink-0 rounded-full ${n.read_at ? "bg-white/15" : "bg-accent shadow-[0_0_10px_rgb(198_255_61/0.7)]"}`}
                 />
-                <div className="min-w-0 flex-1">
-                  <p className={`truncate ${n.read_at ? "" : "font-semibold"}`}>
+                <div className="flex min-w-0 flex-1 flex-col gap-1">
+                  <p className={`truncate ${n.read_at ? "text-zinc-300" : "font-bold"}`}>
                     {n.kind === "update" && (
-                      <span className="mr-2 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-medium text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+                      <span className="mr-2 rounded-full bg-spray/16 px-2 py-0.5 text-xs font-semibold text-[#ff8cc4]">
                         Update
                       </span>
                     )}
                     {n.kind === "digest" && (
-                      <span className="mr-2 rounded bg-violet-100 px-1.5 py-0.5 text-xs font-medium text-violet-800 dark:bg-violet-950 dark:text-violet-200">
+                      <span className="mr-2 rounded-full bg-white/10 px-2 py-0.5 text-xs font-semibold text-zinc-200">
                         Weekly
                       </span>
                     )}
                     {n.title}
                     {!n.read_at && <span className="sr-only"> (unread)</span>}
                   </p>
-                  <p className="text-sm text-zinc-600 dark:text-zinc-400">
+                  <p className="text-sm text-zinc-400">
                     {n.body}
                     {n.events?.deadline_at && ` · ${formatInZone(n.events.deadline_at, timezone)}`}
                   </p>
@@ -130,12 +132,12 @@ export default async function NotificationsPage({
             );
             const choices = snoozable.get(n.id);
             return (
-              <li key={n.id}>
+              <li
+                key={n.id}
+                className={`glass overflow-hidden ${n.read_at ? "opacity-80" : "border-accent/30!"}`}
+              >
                 {n.link ? (
-                  <Link
-                    href={n.link}
-                    className="block hover:bg-zinc-50 focus-visible:outline-2 dark:hover:bg-zinc-900"
-                  >
+                  <Link href={n.link} className="block rounded-[inherit] hover:bg-white/4">
                     {content}
                   </Link>
                 ) : (
@@ -144,19 +146,19 @@ export default async function NotificationsPage({
                 {choices && n.events && n.event_id && (
                   <form
                     action={snoozeReminders}
-                    className="flex flex-wrap items-center gap-2 px-3 pb-3 pl-8 text-sm"
+                    className="flex flex-wrap items-center gap-2 px-4 pb-4 pl-10 text-sm"
                   >
                     <input type="hidden" name="groupId" value={n.events.group_id} />
                     <input type="hidden" name="eventId" value={n.event_id} />
                     <input type="hidden" name="back" value="notifications" />
-                    <span className="text-zinc-600 dark:text-zinc-400">Snooze:</span>
+                    <span className="text-zinc-400">Snooze:</span>
                     {choices.map((c) => (
                       <button
                         key={c.option}
                         type="submit"
                         name="option"
                         value={c.option}
-                        className="rounded-md border border-zinc-300 px-2 py-1 hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-900"
+                        className="btn min-h-9 px-3.5 text-xs"
                       >
                         {c.label}
                       </button>
