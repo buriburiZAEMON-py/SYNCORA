@@ -37,7 +37,8 @@ export async function registerServiceWorker(): Promise<ServiceWorkerRegistration
   try {
     await navigator.serviceWorker.register("/sw.js", { scope: "/" });
     return await navigator.serviceWorker.ready;
-  } catch {
+  } catch (error) {
+    logFailure("service worker", error);
     return null;
   }
 }
@@ -58,7 +59,21 @@ function applicationServerKey(): Uint8Array<ArrayBuffer> {
 }
 
 export type TurnOnResult =
-  "saved" | "denied" | "unsupported" | "too_many_devices" | "rate_limited" | "error";
+  | "saved"
+  | "denied"
+  | "unsupported"
+  | "too_many_devices"
+  | "rate_limited"
+  | "worker_failed" // the service worker could not start
+  | "push_service" // the browser's own push service refused or could not be reached
+  | "signed_out"
+  | "error";
+
+/** Shows the browser's own reason in the console (no keys or endpoints in it). */
+function logFailure(step: string, error: unknown) {
+  const detail = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
+  console.warn(`[push] ${step} failed: ${detail}`);
+}
 
 /** "Turn on notifications": ask permission, subscribe this browser, save it on the server. */
 export async function turnOnPush(): Promise<TurnOnResult> {
@@ -69,20 +84,24 @@ export async function turnOnPush(): Promise<TurnOnResult> {
   if (permission !== "granted") return "denied";
 
   const reg = await registerServiceWorker();
-  if (!reg) return "error";
+  if (!reg) return "worker_failed";
   const options = { userVisibleOnly: true, applicationServerKey: applicationServerKey() };
   let subscription: PushSubscription;
   try {
     subscription = await reg.pushManager.subscribe(options);
-  } catch {
+  } catch (first) {
     // An old subscription made with a different key blocks a new one: replace it.
     const existing = await reg.pushManager.getSubscription();
-    if (!existing) return "error";
+    if (!existing) {
+      logFailure("subscribe", first);
+      return "push_service";
+    }
     await existing.unsubscribe();
     try {
       subscription = await reg.pushManager.subscribe(options);
-    } catch {
-      return "error";
+    } catch (second) {
+      logFailure("subscribe", second);
+      return "push_service";
     }
   }
 
@@ -90,12 +109,17 @@ export async function turnOnPush(): Promise<TurnOnResult> {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ mode: "on", subscription: subscription.toJSON() }),
-  }).catch(() => null);
+  }).catch((e: unknown) => {
+    logFailure("save", e);
+    return null;
+  });
   if (!res) return "error";
+  if (res.status === 401 || res.redirected) return "signed_out";
   const { status } = (await res.json().catch(() => ({}))) as { status?: string };
   if (status === "saved" || status === "too_many_devices" || status === "rate_limited") {
     return status;
   }
+  logFailure("save", new Error(`HTTP ${res.status} ${status ?? ""}`.trim()));
   return "error";
 }
 

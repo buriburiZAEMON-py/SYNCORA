@@ -34,6 +34,10 @@ const TURN_ON_ERRORS: Partial<Record<TurnOnResult, string>> = {
   unsupported: "This browser can't show notifications.",
   too_many_devices: "You have 20 devices already. Remove one below first.",
   rate_limited: "Too many tries. Please wait a while and try again.",
+  worker_failed: "The app's background helper couldn't start. Reload the page and try again.",
+  push_service:
+    'Your browser couldn\'t reach its notification service. Check your internet, VPN or firewall. In Brave, turn on "Use Google services for push messaging" (brave://settings/privacy).',
+  signed_out: "You were signed out. Please log in again.",
   error: "Something went wrong. Please try again.",
 };
 
