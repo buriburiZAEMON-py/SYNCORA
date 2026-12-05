@@ -32,6 +32,8 @@ describe("isPublicPath", () => {
   it("allows the Inngest endpoint (signed server-to-server calls) and nothing else under /api", () => {
     expect(isPublicPath("/api/inngest")).toBe(true);
     expect(isPublicPath("/api/inngestx")).toBe(false);
+    expect(isPublicPath("/api/calendar/abc")).toBe(true);
+    expect(isPublicPath("/api/calendarx")).toBe(false);
     expect(isPublicPath("/api/push")).toBe(false);
   });
 

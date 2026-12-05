@@ -31,3 +31,9 @@ export const reminderDue = eventType("syncora/reminder.due", { schema: reminderD
 
 /** 6.1 connectivity check. */
 export const ping = eventType("syncora/test.ping");
+
+/** 8.3 Bring one user's Google Calendar up to date (debounced per user). */
+export const googleCalendarSyncData = z.object({ userId: z.uuid() });
+export const googleCalendarSync = eventType("syncora/google-calendar.sync", {
+  schema: googleCalendarSyncData,
+});

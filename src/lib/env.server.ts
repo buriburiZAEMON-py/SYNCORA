@@ -54,3 +54,40 @@ export function getPushEnv(): z.infer<typeof pushEnvSchema> {
   cachedPush = parsed.data;
   return cachedPush;
 }
+
+/**
+ * Google Calendar connection (8.3, rules.md §13). The OAuth client is the same Google client
+ * used for login. The encryption key (32 random bytes, base64url) protects stored refresh
+ * tokens. Optional: without these, the "Connect Google Calendar" option is hidden.
+ */
+const googleEnvSchema = z.object({
+  GOOGLE_CLIENT_ID: z.string().regex(/^[0-9]+-[A-Za-z0-9_]+\.apps\.googleusercontent\.com$/),
+  GOOGLE_CLIENT_SECRET: z.string().regex(/^[A-Za-z0-9_-]{20,100}$/),
+  GOOGLE_TOKEN_ENCRYPTION_KEY: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
+});
+
+let cachedGoogle: z.infer<typeof googleEnvSchema> | undefined;
+
+function readGoogleEnv() {
+  return googleEnvSchema.safeParse({
+    GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID,
+    GOOGLE_CLIENT_SECRET: process.env.GOOGLE_CLIENT_SECRET,
+    GOOGLE_TOKEN_ENCRYPTION_KEY: process.env.GOOGLE_TOKEN_ENCRYPTION_KEY,
+  });
+}
+
+export function isGoogleCalendarConfigured(): boolean {
+  return readGoogleEnv().success;
+}
+
+export function getGoogleEnv(): z.infer<typeof googleEnvSchema> {
+  if (cachedGoogle) return cachedGoogle;
+  const parsed = readGoogleEnv();
+  if (!parsed.success) {
+    throw new Error(
+      `Invalid or missing Google Calendar variables.\n${z.prettifyError(parsed.error)}`,
+    );
+  }
+  cachedGoogle = parsed.data;
+  return cachedGoogle;
+}

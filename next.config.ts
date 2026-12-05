@@ -6,6 +6,11 @@ const nextConfig: NextConfig = {
   experimental: {
     agentUpgrade: false,
   },
+  // Secret links (calendar feed, invites) carry their token in the path: keep them out of
+  // the request log (rules.md §3: never log tokens).
+  logging: {
+    incomingRequests: { ignore: [/\/api\/calendar\//, /\/join\//] },
+  },
   // cacheComponents / partialPrefetching (template defaults) are off: nearly every SYNCORA
   // page is per-user and reads auth cookies, so pages render dynamically per request.
   async headers() {

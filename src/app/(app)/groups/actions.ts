@@ -11,6 +11,7 @@ import {
   SIGNED_OUT,
 } from "@/lib/actions";
 import { getCurrentUser } from "@/lib/auth/current-user";
+import { requestGoogleCalendarSync } from "@/lib/google/notify";
 import { canLeaveGroup, canRemoveMember } from "@/lib/groups/permissions";
 import { getMyRole } from "@/lib/groups/queries";
 import { createGroupSchema, memberActionSchema, uuidSchema } from "@/lib/validation/groups";
@@ -54,6 +55,8 @@ export async function leaveGroup(formData: FormData): Promise<void> {
   if (!role || !canLeaveGroup(role)) redirect(`/groups/${groupId.data}?error=cannot_leave`);
 
   await supabase.from("memberships").delete().eq("group_id", groupId.data).eq("user_id", user.id);
+  // 8.3 The group's deadlines leave your Google Calendar.
+  await requestGoogleCalendarSync([user.id]);
 
   revalidatePath("/groups");
   redirect("/groups");
@@ -81,6 +84,7 @@ export async function removeMember(formData: FormData): Promise<void> {
 
   // RLS enforces the same rule again in the database.
   await supabase.from("memberships").delete().eq("group_id", groupId).eq("user_id", userId);
+  await requestGoogleCalendarSync([userId]);
 
   revalidatePath(`/groups/${groupId}`);
   redirect(`/groups/${groupId}`);

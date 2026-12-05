@@ -37,6 +37,26 @@ export type Database = {
                   Relationships: [
                     
                   ]
+                },"calendar_feeds": {
+                  Row: {
+                    "created_at": string,"id": string,"last_used_at": string | null,"revoked_at": string | null,"token_hash": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"id"?: string,"last_used_at"?: string | null,"revoked_at"?: string | null,"token_hash": string,"user_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"id"?: string,"last_used_at"?: string | null,"revoked_at"?: string | null,"token_hash"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "calendar_feeds_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"completions": {
                   Row: {
                     "created_at": string,"done_at": string,"event_id": string,"user_id": string
@@ -91,14 +111,14 @@ isOneToOne: false
                   ]
                 },"events": {
                   Row: {
-                    "category": string | null,"created_at": string,"created_by": string | null,"deadline_at": string,"description": string,"group_id": string,"id": string,"title": string,"updated_at": string
+                    "category": string | null,"created_at": string,"created_by": string | null,"deadline_at": string,"description": string,"group_id": string,"ics_sequence": number,"id": string,"title": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "category"?: string | null,"created_at"?: string,"created_by"?: string | null,"deadline_at": string,"description"?: string,"group_id": string,"id"?: string,"title": string,"updated_at"?: string
+                    "category"?: string | null,"created_at"?: string,"created_by"?: string | null,"deadline_at": string,"description"?: string,"group_id": string,"ics_sequence"?: number,"id"?: string,"title": string,"updated_at"?: string
                   }
                   Update: {
-                    "category"?: string | null,"created_at"?: string,"created_by"?: string | null,"deadline_at"?: string,"description"?: string,"group_id"?: string,"id"?: string,"title"?: string,"updated_at"?: string
+                    "category"?: string | null,"created_at"?: string,"created_by"?: string | null,"deadline_at"?: string,"description"?: string,"group_id"?: string,"ics_sequence"?: number,"id"?: string,"title"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -112,6 +132,26 @@ isOneToOne: false
       columns: ["group_id"]
 isOneToOne: false
       referencedRelation: "groups"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"google_calendar_links": {
+                  Row: {
+                    "app_url": string,"calendar_id": string | null,"created_at": string,"google_email": string,"last_error": string | null,"last_synced_at": string | null,"refresh_token_encrypted": string,"status": string,"updated_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "app_url": string,"calendar_id"?: string | null,"created_at"?: string,"google_email": string,"last_error"?: string | null,"last_synced_at"?: string | null,"refresh_token_encrypted": string,"status"?: string,"updated_at"?: string,"user_id": string
+                  }
+                  Update: {
+                    "app_url"?: string,"calendar_id"?: string | null,"created_at"?: string,"google_email"?: string,"last_error"?: string | null,"last_synced_at"?: string | null,"refresh_token_encrypted"?: string,"status"?: string,"updated_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "google_calendar_links_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: true
+      referencedRelation: "profiles"
       referencedColumns: ["id"]
     }
                   ]
@@ -357,13 +397,21 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "can_manage_event":
+            "calendar_feed_events":
+{ Args: { "p_user_id": string }; Returns: {
+              "deadline_at": string,"description": string,"done": boolean,"event_id": string,"group_id": string,"group_name": string,"ics_sequence": number,"offsets": (number)[],"title": string,"updated_at": string
+            }[]
+                           },
+"can_manage_event":
 { Args: { "p_event_id": string }; Returns: boolean
                            },
 "claim_push_targets":
 { Args: { "p_rule_id": string,"p_send_at": string }; Returns: {
               "auth": string,"body": string,"channel_id": string,"endpoint": string,"link": string,"p256dh": string,"reminder_id": string,"title": string
             }[]
+                           },
+"create_calendar_feed":
+{ Args: { "p_token_hash": string }; Returns: string
                            },
 "create_event":
 { Args: { "p_deadline_at": string,"p_description": string,"p_group_id": string,"p_offsets": (number)[],"p_title": string }; Returns: string
@@ -399,6 +447,9 @@ isOneToOne: false
               "already_member": boolean,"group_id": string,"group_name": string,"member_count": number,"status": string
             }[]
                            },
+"google_calendar_users_in_group":
+{ Args: { "p_group_id": string }; Returns: string[]
+                           },
 "group_id_from_topic":
 { Args: { "p_topic": string }; Returns: string
                            },
@@ -428,6 +479,11 @@ isOneToOne: false
 "mark_reminder_slots_scheduled":
 { Args: { "p_rule_ids": (string)[],"p_send_ats": (string)[] }; Returns: number
                            },
+"open_calendar_feed":
+{ Args: { "p_client_key": string,"p_token_hash": string }; Returns: {
+              "status": string,"user_id": string
+            }[]
+                           },
 "rate_limit_check":
 { Args: { "p_key": string,"p_limit": number,"p_window_seconds": number }; Returns: boolean
                            },
@@ -436,6 +492,9 @@ isOneToOne: false
                            },
 "reminder_offset_label":
 { Args: { "p_minutes": number }; Returns: string
+                           },
+"revoke_calendar_feed":
+{ Args: Record<PropertyKey, never>; Returns: string
                            },
 "save_push_subscription":
 { Args: { "p_auth": string,"p_device_label": string,"p_endpoint": string,"p_old_endpoint"?: string,"p_p256dh": string,"p_turn_on"?: boolean }; Returns: string

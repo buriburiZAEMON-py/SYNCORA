@@ -2,6 +2,7 @@ import { serve } from "inngest/next";
 
 import { inngest } from "@/inngest/client";
 import { pingFunction } from "@/inngest/functions/ping";
+import { googleCalendarFunctions } from "@/inngest/functions/google-calendar";
 import { reminderFunctions } from "@/inngest/functions/reminders";
 
 /**
@@ -11,5 +12,5 @@ import { reminderFunctions } from "@/inngest/functions/reminders";
  */
 export const { GET, POST, PUT } = serve({
   client: inngest,
-  functions: [pingFunction, ...reminderFunctions],
+  functions: [pingFunction, ...reminderFunctions, ...googleCalendarFunctions],
 });

@@ -9,6 +9,7 @@ import { parseEventForm } from "@/lib/events/form";
 import { canManageEvent } from "@/lib/groups/permissions";
 import { getMyRole } from "@/lib/groups/queries";
 import { getMyTimezone } from "@/lib/profiles/queries";
+import { requestGoogleCalendarSync } from "@/lib/google/notify";
 import { notifyEventChanged } from "@/lib/reminders/notify";
 import { assignSchema, eventActionSchema, nudgeSchema } from "@/lib/validation/events";
 
@@ -121,6 +122,8 @@ export async function markDone(formData: FormData): Promise<void> {
       { event_id: eventId, user_id: user.id },
       { onConflict: "event_id,user_id", ignoreDuplicates: true },
     );
+  // 8.3 Your Google Calendar shows it as done (tick, no more alerts).
+  await requestGoogleCalendarSync([user.id]);
 
   revalidatePath(`/groups/${groupId}`);
   redirect(`/groups/${groupId}/events/${eventId}`);
@@ -135,6 +138,7 @@ export async function undoDone(formData: FormData): Promise<void> {
   const { groupId, eventId } = ids.data;
 
   await supabase.from("completions").delete().eq("event_id", eventId).eq("user_id", user.id);
+  await requestGoogleCalendarSync([user.id]);
 
   revalidatePath(`/groups/${groupId}`);
   redirect(`/groups/${groupId}/events/${eventId}`);
