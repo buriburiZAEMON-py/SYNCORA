@@ -1,17 +1,24 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { redirect } from "next/navigation";
 
 import { safeNextPath } from "@/lib/auth/redirects";
 import { createClient } from "@/lib/supabase/server";
 
+import { FloatingChips } from "./floating-chips";
+import { IntroReveal } from "./intro-reveal";
+import styles from "./login.module.css";
 import { LoginButton } from "./login-button";
+import { StreetScene } from "./street-scene";
 
 export const metadata: Metadata = { title: "Log in · SYNCORA" };
+export const viewport: Viewport = { themeColor: "#131317" };
 
 const ERROR_MESSAGES = {
   signups_closed: "New signups are closed right now. Existing accounts can still log in.",
   auth_failed: "Sign-in didn't complete. Please try again.",
 } as const;
+
+const WORDMARK_ID = "login-wordmark";
 
 export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   const params = await searchParams;
@@ -29,29 +36,45 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   } = await supabase.auth.getUser();
   if (user) redirect(next);
 
+  // The intro plays on every fresh visit, but not when we come back with an
+  // error: the message must be readable straight away.
+  const intro = !errorMessage;
+
   return (
-    <main className="mx-auto flex w-full max-w-sm flex-1 flex-col items-center justify-center gap-6 p-6 text-center">
-      <div>
-        <h1 className="text-3xl font-bold tracking-widest">SYNCORA</h1>
-        <p className="mt-2 text-zinc-600 dark:text-zinc-400">
-          Never miss an important date, together.
-        </p>
+    <main className={styles.page}>
+      <div className={`${styles.glow} ${styles.glowLime}`} aria-hidden="true" />
+      <div className={`${styles.glow} ${styles.glowPink}`} aria-hidden="true" />
+      <div className={styles.grain} aria-hidden="true" />
+
+      <StreetScene />
+      <FloatingChips className={intro ? styles.introChips : ""} />
+
+      <div className={`${styles.cardWrap} ${intro ? styles.introCard : ""}`}>
+        <div className={`${styles.card} ${styles.glass}`}>
+          <h1 id={WORDMARK_ID} className={`${styles.wordmark} ${intro ? styles.introMark : ""}`}>
+            SYNCORA<span className={styles.dot}>.</span>
+          </h1>
+          <p className={styles.tagline}>
+            Shared deadlines for your crew.
+            <br />
+            Sign in to see what&apos;s due.
+          </p>
+          {next.startsWith("/join/") && !errorMessage && (
+            <p className={`${styles.note} ${styles.noteInfo}`}>
+              Log in to join the group you were invited to.
+            </p>
+          )}
+          {errorMessage && (
+            <p role="alert" className={`${styles.note} ${styles.noteWarn}`}>
+              {errorMessage}
+            </p>
+          )}
+          <LoginButton next={next} />
+          <p className={styles.small}>Google login only. No passwords.</p>
+        </div>
       </div>
-      {next.startsWith("/join/") && !errorMessage && (
-        <p className="w-full rounded-lg border border-zinc-200 p-3 text-sm dark:border-zinc-800">
-          Log in to join the group you were invited to.
-        </p>
-      )}
-      {errorMessage && (
-        <p
-          role="alert"
-          className="w-full rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100"
-        >
-          {errorMessage}
-        </p>
-      )}
-      <LoginButton next={next} />
-      <p className="text-xs text-zinc-500">Google login only. No passwords.</p>
+
+      {intro && <IntroReveal targetId={WORDMARK_ID} />}
     </main>
   );
 }
