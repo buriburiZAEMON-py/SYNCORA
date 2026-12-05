@@ -22,7 +22,7 @@ export function ProfileForm({
   const [picked, setPicked] = useState<AvatarKey>(avatar);
 
   return (
-    <form action={action} className="glass flex flex-col gap-6 p-5 sm:p-6">
+    <form action={action} className="card flex flex-col gap-4 p-5 sm:p-6">
       <div className="flex flex-wrap items-center gap-6">
         <div className="rounded-full bg-[conic-gradient(from_200deg,#c6ff3d,#ff4fa3,#c6ff3d)] p-[5px]">
           <div className="rounded-full bg-[#17171c] p-1">
@@ -53,27 +53,37 @@ export function ProfileForm({
         </div>
       </div>
 
-      <fieldset className="flex flex-col gap-2.5">
-        <legend className="mb-2.5 text-sm text-zinc-300">Pick your avatar</legend>
-        <div className="flex flex-wrap gap-1.5">
-          {AVATAR_KEYS.map((key, i) => (
-            <label
-              key={key}
-              className="cursor-pointer rounded-full p-1 has-checked:shadow-[0_0_0_3px_#c6ff3d,0_0_24px_rgb(198_255_61/0.45)] has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent"
-            >
-              <input
-                type="radio"
-                name="avatar"
-                value={key}
-                checked={picked === key}
-                onChange={() => setPicked(key)}
-                className="sr-only"
-              />
-              <Avatar kind={key} size={50} label={`Avatar ${i + 1}`} />
-            </label>
-          ))}
-        </div>
-      </fieldset>
+      {/* Declutter pass: the 10 avatars stay folded until you want to change yours. The radios
+          are still part of the form while closed, so Save keeps your current pick. */}
+      <details className="group">
+        <summary className="inline-flex min-h-10 cursor-pointer list-none items-center gap-1.5 text-sm font-semibold text-zinc-300 hover:text-white [&::-webkit-details-marker]:hidden">
+          Change avatar
+          <span aria-hidden="true" className="text-zinc-400 group-open:rotate-180">
+            ▾
+          </span>
+        </summary>
+        <fieldset className="mt-2 flex flex-col gap-2.5">
+          <legend className="sr-only">Pick your avatar</legend>
+          <div className="flex flex-wrap gap-1.5">
+            {AVATAR_KEYS.map((key, i) => (
+              <label
+                key={key}
+                className="cursor-pointer rounded-full p-1 has-checked:shadow-[0_0_0_3px_#c6ff3d,0_0_24px_rgb(198_255_61/0.45)] has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent"
+              >
+                <input
+                  type="radio"
+                  name="avatar"
+                  value={key}
+                  checked={picked === key}
+                  onChange={() => setPicked(key)}
+                  className="sr-only"
+                />
+                <Avatar kind={key} size={50} label={`Avatar ${i + 1}`} />
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      </details>
     </form>
   );
 }

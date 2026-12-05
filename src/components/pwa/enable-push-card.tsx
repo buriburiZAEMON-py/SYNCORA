@@ -8,11 +8,11 @@ import { currentSubscription, pushSupport, turnOnPush } from "@/lib/pwa/push-cli
 const DISMISSED_KEY = "syncora.push-card-dismissed";
 
 /**
- * 7.2 "A sensible moment": shown on your groups list once you're in a group (so reminders
- * matter), only if this device hasn't decided yet. The browser's permission prompt appears
+ * 7.2 "A sensible moment": shown on Home once one of your groups has a deadline, so the
+ * benefit is obvious (declutter pass), and only if this device hasn't decided yet. The browser's permission prompt appears
  * only after "Turn on" is pressed. "Not now" hides it on this device.
  */
-export function EnablePushCard() {
+export function EnablePushCard({ eventTitle }: { eventTitle?: string }) {
   const [view, setView] = useState<"hidden" | "ask" | "ios" | "done" | "blocked">("hidden");
   const [pending, startTransition] = useTransition();
 
@@ -42,7 +42,7 @@ export function EnablePushCard() {
   };
 
   return (
-    <aside className="glass flex flex-wrap items-center justify-between gap-4 rounded-[1.25rem]! border-accent/35! px-5 py-4 text-sm">
+    <aside className="card flex flex-wrap items-center justify-between gap-4 rounded-[1.25rem]! px-5 py-4 text-sm">
       {view === "done" ? (
         <p>Notifications are on for this device.</p>
       ) : view === "blocked" ? (
@@ -63,7 +63,11 @@ export function EnablePushCard() {
           .
         </p>
       ) : (
-        <p>Get a notification on this device when a deadline reminder is due.</p>
+        <p>
+          {eventTitle
+            ? `Want a ping on this device before "${eventTitle}" is due?`
+            : "Get a notification on this device when a deadline reminder is due."}
+        </p>
       )}
       <div className="flex gap-2">
         {view === "ask" && (

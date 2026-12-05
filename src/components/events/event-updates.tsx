@@ -57,8 +57,8 @@ export function LinkifiedText({ text }: { text: string }) {
 }
 
 const ROLE_BADGE: Record<GroupRole, string | null> = {
-  owner: "bg-accent/15 text-accent",
-  admin: "bg-spray/15 text-[#ff8cc4]",
+  owner: "bg-white/10 text-zinc-200",
+  admin: "bg-white/10 text-zinc-200",
   member: null,
 };
 
@@ -110,10 +110,11 @@ const pill =
   "inline-flex min-h-9 items-center gap-1 rounded-full border px-2.5 text-sm transition-colors";
 
 /**
- * The event page's chat column (9B clean layouts, owner pick "summary rail + chat"): composer
- * on top (newest first, prd F20), each update a tinted bubble with its role badge, only the
- * reactions in use shown (the rest behind "+"), replies tucked under a thread line and the
- * reply box folded away until you want it.
+ * The event page's chat column (9B clean layouts, owner pick "summary rail + chat"; calmer
+ * colours in the declutter pass): composer on top (newest first, prd F20), each update a
+ * bubble with its role badge, only the reactions in use shown (the rest behind "+"), replies
+ * (oldest first, like a chat) tucked under a thread line and the reply box folded away until
+ * you want it. Each message has a ⋯ "Message options" button.
  */
 export function EventUpdates({
   groupId,
@@ -157,11 +158,7 @@ export function EventUpdates({
       className="flex scroll-mt-24 flex-col gap-5"
     >
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <h2 id="updates-heading" className="flex items-center gap-2.5 text-2xl font-bold">
-          <span
-            aria-hidden="true"
-            className="size-2.5 rounded-full bg-accent shadow-[0_0_12px_#c6ff3d]"
-          />
+        <h2 id="updates-heading" className="text-2xl font-bold">
           Updates
         </h2>
         <p className="text-xs text-zinc-400">
@@ -181,7 +178,7 @@ export function EventUpdates({
       {canPostUpdate(myRole) && (
         <form
           action={actions.postUpdate}
-          className="flex flex-col gap-2.5 rounded-[22px] border border-accent/30 bg-[linear-gradient(135deg,rgb(198_255_61/0.10),rgb(20_20_26/0.6)_55%,rgb(255_79_163/0.10))] p-3.5"
+          className="flex flex-col gap-2.5 rounded-[22px] border border-white/10 bg-white/[0.03] p-3.5"
         >
           <Hidden groupId={groupId} eventId={eventId} />
           <label htmlFor="new-update" className="sr-only">
@@ -200,7 +197,10 @@ export function EventUpdates({
             <span className="text-xs text-zinc-400">
               Text and links, up to {UPDATE_MAX} characters. Everyone is notified.
             </span>
-            <button type="submit" className="btn btn-primary shrink-0 px-5">
+            <button
+              type="submit"
+              className="btn shrink-0 border-white bg-white px-5 font-bold text-[#141418] hover:bg-zinc-200"
+            >
               Post
             </button>
           </div>
@@ -260,8 +260,8 @@ export function EventUpdates({
                   <div
                     className={`mt-2 ml-[2.875rem] rounded-[6px_20px_20px_20px] border px-4 py-3 text-[15px] leading-relaxed break-words whitespace-pre-wrap ${
                       index === 0
-                        ? "border-accent/30 bg-[linear-gradient(135deg,rgb(198_255_61/0.12),rgb(255_255_255/0.04)_60%,rgb(255_79_163/0.08))]"
-                        : "border-white/10 bg-white/[0.05]"
+                        ? "border-white/18 bg-white/[0.07]"
+                        : "border-white/10 bg-white/[0.04]"
                     }`}
                   >
                     <LinkifiedText text={u.body} />
@@ -336,7 +336,7 @@ export function EventUpdates({
                   {u.replies.length > 0 && (
                     <ul
                       aria-label="Replies"
-                      className="flex flex-col gap-3 border-l-2 border-spray/30 pl-4"
+                      className="flex flex-col gap-3 border-l-2 border-white/12 pl-4"
                     >
                       {u.replies.map((r) => {
                         const replyCounts = new Map<string, number>();
@@ -410,7 +410,7 @@ export function EventUpdates({
                     </p>
                   ) : (
                     <details className="group">
-                      <summary className="inline-flex min-h-9 cursor-pointer list-none items-center text-sm font-semibold text-accent hover:underline group-open:hidden [&::-webkit-details-marker]:hidden">
+                      <summary className="inline-flex min-h-9 cursor-pointer list-none items-center text-sm font-semibold text-zinc-300 hover:text-white hover:underline group-open:hidden [&::-webkit-details-marker]:hidden">
                         Reply
                         {u.replies.length > 0 && (
                           <span className="ml-1.5 font-normal text-zinc-400">
@@ -444,9 +444,6 @@ export function EventUpdates({
           })}
         </ol>
       )}
-      <p className="text-xs text-zinc-500">
-        Right-click or long-press a message to edit, delete or react to a reply.
-      </p>
     </section>
   );
 }

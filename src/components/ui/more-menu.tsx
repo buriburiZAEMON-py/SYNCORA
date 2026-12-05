@@ -81,19 +81,24 @@ export function MoreMenu({ label, items }: { label: string; items: MoreMenuItem[
           onKeyDown={onMenuKey}
           className="absolute top-full right-0 z-40 mt-2 w-56 rounded-2xl border border-white/14 bg-[#1c1c22] p-1.5 shadow-[0_24px_60px_rgb(0_0_0/0.6),inset_0_1px_0_rgb(255_255_255/0.06)]"
         >
-          {items.map((item) => (
-            <button
-              key={item.sheet}
-              type="button"
-              role="menuitem"
-              onClick={() => {
-                setOpen(false);
-                openSheet(item.sheet);
-              }}
-              className={`${ITEM} ${item.danger ? "text-[#ffb3b3]" : "text-zinc-100"}`}
-            >
-              {item.label}
-            </button>
+          {items.map((item, i) => (
+            <div key={item.sheet} role="none">
+              {/* Destructive items sit last, after a line (declutter pass). */}
+              {item.danger && i > 0 && !items[i - 1]?.danger && (
+                <div role="separator" className="mx-2 my-1.5 h-px bg-white/10" />
+              )}
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setOpen(false);
+                  openSheet(item.sheet);
+                }}
+                className={`${ITEM} ${item.danger ? "text-[#ffb3b3]" : "text-zinc-100"}`}
+              >
+                {item.label}
+              </button>
+            </div>
           ))}
         </div>
       )}

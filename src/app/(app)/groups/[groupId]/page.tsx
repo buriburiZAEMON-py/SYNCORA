@@ -11,7 +11,7 @@ import { LiveGroupRefresh } from "@/components/live-group-refresh";
 import { Avatar } from "@/components/ui/avatar";
 import { MoreMenu, type MoreMenuItem } from "@/components/ui/more-menu";
 import { OpenSheetButton, Sheet } from "@/components/ui/sheet";
-import { categoryLabel } from "@/lib/events/templates";
+import { categoryLabel, EVENT_TEMPLATES } from "@/lib/events/templates";
 import { getCurrentUser } from "@/lib/auth/current-user";
 import {
   canChangeRole,
@@ -65,10 +65,27 @@ const REOPEN = {
   name_mismatch: "delete",
 } as const;
 
+const PLUS = (
+  <svg
+    aria-hidden="true"
+    width="18"
+    height="18"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2.5"
+    strokeLinecap="round"
+  >
+    <path d="M12 5v14M5 12h14" />
+  </svg>
+);
+
 /**
- * Group page (9B clean layouts, owner pick 2026-12-05 "next deadline spotlight"): one card for
- * the deadline that matters most, the rest as plain rows, the crew as chips. New event,
- * members (3.2, 4.6), invite links (3.3), leave and delete open in sheets.
+ * Group page (9B clean layouts "next deadline spotlight" + declutter pass, owner decisions
+ * 2026-12-05): one card for the deadline that matters most with the page's only lime button
+ * (Mark as done), the rest as plain rows. A new group shows "Add your first deadline" and,
+ * while you're alone, "Invite your crew". Members, invite links, leave and delete open in
+ * sheets from "Group options".
  */
 export default async function GroupPage({ params, searchParams }: PageProps<"/groups/[groupId]">) {
   const { groupId: rawId } = await params;
@@ -139,6 +156,9 @@ export default async function GroupPage({ params, searchParams }: PageProps<"/gr
       : null;
   const reopen = errorKey && errorKey in REOPEN ? REOPEN[errorKey as keyof typeof REOPEN] : null;
   const openNewEvent = query.new === "1";
+  // "Add your first deadline" template links: ?new=1&type=hackathon pre-fills the form.
+  const typeKey = Array.isArray(query.type) ? query.type[0] : query.type;
+  const template = EVENT_TEMPLATES.find((t) => t.key === typeKey);
   const ownerCandidates = members
     .filter((m) => m.user_id !== user.id)
     .map((m) => ({ id: m.user_id, name: m.name, role: ROLE_LABEL[m.role], avatar: m.avatar }));
@@ -154,46 +174,46 @@ export default async function GroupPage({ params, searchParams }: PageProps<"/gr
       ? [{ label: "Delete group", sheet: DELETE_SHEET, danger: true }]
       : []),
   ];
-  const upcomingCount = upcoming?.length ?? 0;
+  const alone = members.length < 2;
 
   return (
-    <section className="mx-auto flex max-w-3xl flex-col gap-7">
+    <section className="mx-auto flex max-w-3xl flex-col gap-8">
       <LiveGroupRefresh groupId={group.id} />
       <div className="flex flex-col gap-3">
         <Link
           href="/groups"
           className="-my-2.5 inline-flex min-h-10 items-center self-start text-sm text-zinc-400 hover:text-white"
         >
-          ← All groups
+          ‹ Home
         </Link>
-        <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0">
-            <h1 className="text-4xl font-bold tracking-tight break-words">{group.name}</h1>
-            <p className="mt-1.5 text-zinc-400">
-              {members.length} {members.length === 1 ? "member" : "members"} · {upcomingCount}{" "}
-              upcoming · you&apos;re {YOU_ARE[myRole]}
-            </p>
-            {group.description && <p className="mt-2 text-zinc-300">{group.description}</p>}
+            <h1 className="text-3xl font-bold tracking-tight break-words sm:text-4xl">
+              {group.name}
+            </h1>
+            {group.description && <p className="mt-1.5 text-zinc-300">{group.description}</p>}
+            <OpenSheetButton
+              target="members"
+              className="mt-2 -ml-1 inline-flex min-h-11 items-center gap-2.5 rounded-full py-1 pr-3 pl-1 text-sm text-zinc-400 hover:bg-white/[0.06] hover:text-white"
+            >
+              <span aria-hidden="true" className="flex -space-x-2">
+                {members.slice(0, 4).map((m) => (
+                  <span key={m.user_id} className="rounded-full ring-2 ring-[#131317]">
+                    <Avatar kind={m.avatar} size={26} />
+                  </span>
+                ))}
+              </span>
+              {members.length} {members.length === 1 ? "member" : "members"} · you&apos;re{" "}
+              {YOU_ARE[myRole]} ›
+            </OpenSheetButton>
           </div>
           <div className="flex items-center gap-2.5">
-            <OpenSheetButton
-              target="new-event"
-              className={`btn min-h-11 px-5 ${spotlight ? "" : "btn-primary"}`}
-            >
-              <svg
-                aria-hidden="true"
-                width="18"
-                height="18"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.5"
-                strokeLinecap="round"
-              >
-                <path d="M12 5v14M5 12h14" />
-              </svg>
-              New event
-            </OpenSheetButton>
+            {spotlight && (
+              <OpenSheetButton target="new-event" className="btn min-h-11 px-4">
+                {PLUS}
+                New event
+              </OpenSheetButton>
+            )}
             <MoreMenu label="Group options" items={menu} />
           </div>
         </div>
@@ -211,48 +231,45 @@ export default async function GroupPage({ params, searchParams }: PageProps<"/gr
       {spotlight ? (
         <section
           aria-labelledby="spotlight-title"
-          className="glass relative overflow-hidden border-spray/45! p-6 sm:p-8"
+          className="card relative overflow-hidden p-6 sm:p-8"
         >
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute -top-24 -right-20 size-72 rounded-full bg-spray opacity-[.16] blur-[80px]"
+            className="pointer-events-none absolute -top-28 -right-24 size-72 rounded-full bg-accent opacity-[.08] blur-[80px]"
           />
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -bottom-28 -left-16 size-72 rounded-full bg-accent opacity-[.10] blur-[80px]"
-          />
-          <p className="text-xs font-semibold tracking-[0.12em] text-[#ff8cc4] uppercase">
+          <p className="text-xs font-semibold tracking-[0.12em] text-zinc-400 uppercase">
             Next deadline
           </p>
-          <h2 id="spotlight-title" className="mt-2 text-3xl font-bold tracking-tight break-words">
+          <h2
+            id="spotlight-title"
+            className="mt-2 text-2xl font-bold tracking-tight break-words sm:text-3xl"
+          >
             <Link href={`/groups/${group.id}/events/${spotlight.id}`} className="hover:text-accent">
               {spotlight.title}
             </Link>
           </h2>
-          <p className="mt-1.5 text-zinc-400">
+          <p className="mt-1 text-sm text-zinc-400">
             {formatInZone(spotlight.deadline_at, timezone)}
             {categoryLabel(spotlight.category) && ` · ${categoryLabel(spotlight.category)}`}
           </p>
-          <div className="mt-6 flex flex-wrap items-end justify-between gap-5">
-            <p
-              className={`text-4xl font-bold tracking-tight sm:text-5xl ${isDueSoon(spotlight.deadline_at, nowIso) ? "text-spray" : ""}`}
-            >
-              <Countdown deadline={spotlight.deadline_at} nowIso={nowIso} accentSeconds />
-            </p>
-            <div className="w-full sm:w-64">
-              <MarkDoneButton
-                groupId={group.id}
-                eventId={spotlight.id}
-                done={meDoneWith(spotlight)}
-                markDone={markDone}
-                undoDone={undoDone}
-                back="group"
-              />
-            </div>
+          <p
+            className={`mt-5 text-3xl font-bold tracking-tight sm:text-4xl ${isDueSoon(spotlight.deadline_at, nowIso) ? "text-spray" : ""}`}
+          >
+            <Countdown deadline={spotlight.deadline_at} nowIso={nowIso} accentSeconds />
+          </p>
+          <div className="mt-5 sm:max-w-xs">
+            <MarkDoneButton
+              groupId={group.id}
+              eventId={spotlight.id}
+              done={meDoneWith(spotlight)}
+              markDone={markDone}
+              undoDone={undoDone}
+              back="group"
+            />
           </div>
-          <div className="mt-6 flex items-center gap-3.5">
+          <div className="mt-5 flex items-center gap-3.5">
             <div
-              className="h-2 flex-1 overflow-hidden rounded-full bg-white/10"
+              className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/10"
               role="progressbar"
               aria-label="Members done"
               aria-valuemin={0}
@@ -260,43 +277,73 @@ export default async function GroupPage({ params, searchParams }: PageProps<"/gr
               aria-valuenow={spotlight.completions.length}
             >
               <div
-                className="h-full rounded-full bg-accent shadow-[0_0_14px_rgb(198_255_61/0.5)]"
+                className="h-full rounded-full bg-accent"
                 style={{
                   width: `${Math.min(100, Math.round((spotlight.completions.length / members.length) * 100))}%`,
                 }}
               />
             </div>
-            <span className="text-sm whitespace-nowrap text-zinc-300">
-              {spotlight.completions.length} of {members.length} done
-            </span>
             <Link
-              href={`/groups/${group.id}/events/${spotlight.id}`}
-              className="text-sm font-semibold whitespace-nowrap text-accent hover:underline"
+              href={`/groups/${group.id}/events/${spotlight.id}?who=1`}
+              className="inline-flex min-h-10 items-center text-sm font-semibold whitespace-nowrap text-zinc-200 hover:text-accent"
             >
-              Open ›
+              {spotlight.completions.length} of {members.length} done ›
             </Link>
           </div>
         </section>
       ) : (
-        <div className="border-y border-white/10 py-10 text-center">
-          <p className="text-lg font-bold">No upcoming deadlines</p>
-          <p className="mt-1 text-zinc-400">
-            Add one with New event. Everyone gets reminded until they tick it off.
-          </p>
-        </div>
+        <section aria-labelledby="first-deadline" className="card flex flex-col gap-4 p-6 sm:p-8">
+          <div>
+            <h2 id="first-deadline" className="text-2xl font-bold tracking-tight">
+              Add your first deadline
+            </h2>
+            <p className="mt-1 text-zinc-400">
+              Everyone gets reminded until they tick it off. Pick a type to start faster.
+            </p>
+          </div>
+          <ul className="flex flex-wrap gap-2">
+            {EVENT_TEMPLATES.map((t) => (
+              <li key={t.key}>
+                <Link
+                  href={`/groups/${group.id}?new=1&type=${t.key}`}
+                  className="inline-flex min-h-11 items-center rounded-full border border-white/16 px-4 text-sm text-zinc-200 hover:border-white/35 hover:text-white"
+                >
+                  {t.label}
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <OpenSheetButton target="new-event" className="btn btn-primary min-h-12 self-start px-6">
+            {PLUS}
+            Add a deadline
+          </OpenSheetButton>
+        </section>
+      )}
+
+      {alone && managesInvites && (
+        <section aria-labelledby="invite-crew" className="flex flex-col gap-3">
+          <div>
+            <h2 id="invite-crew" className="text-lg font-bold">
+              Invite your crew
+            </h2>
+            <p className="text-sm text-zinc-400">
+              It&apos;s just you so far. Make a link and send it to your friends.
+            </p>
+          </div>
+          <div className="sm:max-w-md">
+            <CreateInviteForm groupId={group.id} secondary />
+          </div>
+        </section>
       )}
 
       {later.length > 0 && (
         <section aria-labelledby="later-heading">
-          <div className="flex items-baseline justify-between gap-2">
-            <h2
-              id="later-heading"
-              className="text-xs font-semibold tracking-[0.12em] text-zinc-400 uppercase"
-            >
-              Later
-            </h2>
-            <span className="text-xs text-zinc-400">Times in {timezone}</span>
-          </div>
+          <h2
+            id="later-heading"
+            className="text-xs font-semibold tracking-[0.12em] text-zinc-400 uppercase"
+          >
+            Later
+          </h2>
           <ul className="mt-1 flex flex-col divide-y divide-white/[0.07]">
             {later.map((e) => {
               const mine = meDoneWith(e);
@@ -304,24 +351,22 @@ export default async function GroupPage({ params, searchParams }: PageProps<"/gr
                 <li key={e.id}>
                   <Link
                     href={`/groups/${group.id}/events/${e.id}`}
-                    className="-mx-3 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 rounded-2xl px-3 py-4 transition-colors hover:bg-white/[0.04] sm:grid-cols-[minmax(0,1fr)_10rem_auto]"
+                    className="-mx-3 grid min-h-14 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 rounded-xl px-3 py-2.5 transition-colors hover:bg-white/[0.04]"
                   >
                     <span className="min-w-0">
-                      <span className="block truncate font-bold">{e.title}</span>
+                      <span className="block truncate font-semibold">{e.title}</span>
                       <span className="block truncate text-[13px] text-zinc-400">
                         {formatInZone(e.deadline_at, timezone)}
                       </span>
                     </span>
                     <span
-                      className={`row-start-2 text-[13px] sm:row-start-auto ${mine ? "text-zinc-400" : "font-semibold text-accent"}`}
+                      className={`text-right text-sm font-semibold whitespace-nowrap ${mine ? "text-zinc-400" : isDueSoon(e.deadline_at, nowIso) ? "text-spray" : "text-zinc-300"}`}
                     >
-                      {e.completions.length} of {members.length} ·{" "}
-                      {mine ? "✓ you're done" : "your turn"}
-                    </span>
-                    <span
-                      className={`col-start-2 row-span-2 row-start-1 text-right font-bold whitespace-nowrap sm:col-start-auto sm:row-span-1 sm:row-start-auto ${isDueSoon(e.deadline_at, nowIso) ? "text-spray" : ""}`}
-                    >
-                      <Countdown deadline={e.deadline_at} nowIso={nowIso} short />
+                      {mine ? (
+                        "✓ Done"
+                      ) : (
+                        <Countdown deadline={e.deadline_at} nowIso={nowIso} short />
+                      )}
                     </span>
                   </Link>
                 </li>
@@ -331,50 +376,13 @@ export default async function GroupPage({ params, searchParams }: PageProps<"/gr
         </section>
       )}
 
-      <section aria-labelledby="crew-heading">
-        <div className="flex items-baseline justify-between gap-2">
-          <h2
-            id="crew-heading"
-            className="text-xs font-semibold tracking-[0.12em] text-zinc-400 uppercase"
-          >
-            Crew
-          </h2>
-          <OpenSheetButton
-            target="members"
-            className="text-sm font-semibold text-accent hover:underline"
-          >
-            {canChangeRole(myRole, "member") ? "Manage" : "See all"}
-          </OpenSheetButton>
-        </div>
-        <ul className="mt-3 flex flex-wrap gap-2.5">
-          {members.map((m) => (
-            <li
-              key={m.user_id}
-              className="inline-flex min-h-10 items-center gap-2 rounded-full bg-white/[0.07] py-1 pr-3.5 pl-1 text-sm"
-            >
-              <Avatar kind={m.avatar} size={30} />
-              <span className="max-w-40 truncate">{m.user_id === user.id ? "You" : m.name}</span>
-              {m.role !== "member" && (
-                <span className={m.role === "owner" ? "text-accent" : "text-[#ff8cc4]"}>
-                  · {ROLE_LABEL[m.role].toLowerCase()}
-                </span>
-              )}
-            </li>
-          ))}
-          {managesInvites && (
-            <li>
-              <OpenSheetButton
-                target="invites"
-                className="inline-flex min-h-10 items-center rounded-full border border-dashed border-accent/55 px-4 text-sm font-semibold text-accent hover:bg-accent/10"
-              >
-                + Invite
-              </OpenSheetButton>
-            </li>
-          )}
-        </ul>
-      </section>
-
-      <Sheet id="new-event" title="New event" wide openOnLoad={openNewEvent}>
+      <Sheet
+        key={template?.key ?? "none"}
+        id="new-event"
+        title="New event"
+        wide
+        openOnLoad={openNewEvent}
+      >
         <EventForm
           action={createEvent}
           groupId={group.id}
@@ -383,9 +391,9 @@ export default async function GroupPage({ params, searchParams }: PageProps<"/gr
             title: "",
             description: "",
             deadlineLocal: suggestedDeadline,
-            offsets: DEFAULT_REMINDER_OFFSETS,
-            category: null,
-            escalate: false,
+            offsets: template?.offsets ?? DEFAULT_REMINDER_OFFSETS,
+            category: template?.key ?? null,
+            escalate: template?.escalate ?? false,
           }}
           submitLabel="Create event"
           applyTemplates

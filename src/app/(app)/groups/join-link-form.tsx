@@ -6,7 +6,7 @@ import { useId, useState } from "react";
 import { inviteTokenFromInput } from "@/lib/invites/link";
 
 /** Paste an invite link from a friend and go to its join page (which checks it). */
-export function JoinLinkForm() {
+export function JoinLinkForm({ secondary = false }: { secondary?: boolean }) {
   const router = useRouter();
   const [error, setError] = useState(false);
   const inputId = useId();
@@ -42,7 +42,7 @@ export function JoinLinkForm() {
           </p>
         )}
       </div>
-      <button type="submit" className="btn btn-primary min-h-12 w-full">
+      <button type="submit" className={`btn min-h-12 w-full ${secondary ? "" : "btn-primary"}`}>
         Open invite
       </button>
     </form>

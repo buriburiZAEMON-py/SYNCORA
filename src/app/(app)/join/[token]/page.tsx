@@ -26,7 +26,7 @@ const PROBLEMS: Record<string, { title: string; body: string }> = {
 
 function Problem({ title, body }: { title: string; body: string }) {
   return (
-    <section className="glass mx-auto mt-6 flex w-full max-w-md flex-col items-center gap-3 p-7 text-center">
+    <section className="card mx-auto mt-6 flex w-full max-w-md flex-col items-center gap-3 p-7 text-center">
       <h1 className="text-2xl font-bold tracking-tight">{title}</h1>
       <p className="text-zinc-400">{body}</p>
       <Link href="/groups" className="btn mt-2 min-h-10 px-4 text-sm">
@@ -36,7 +36,10 @@ function Problem({ title, body }: { title: string; body: string }) {
   );
 }
 
-/** 3.4 Invite landing page: shows the group, then a single "Join" button. */
+/**
+ * 3.4 Invite landing page: shows the group, what joining means, then a single "Join" button.
+ * Joining takes you straight to the group (never to the empty Home).
+ */
 export default async function JoinPage({ params, searchParams }: PageProps<"/join/[token]">) {
   const { token: rawToken } = await params;
   const query = await searchParams;
@@ -61,12 +64,16 @@ export default async function JoinPage({ params, searchParams }: PageProps<"/joi
   const errorKey = Array.isArray(query.error) ? query.error[0] : query.error;
 
   return (
-    <section className="glass mx-auto mt-6 flex w-full max-w-md flex-col items-center gap-3 p-7 text-center sm:p-9">
-      <p className="font-marker text-xl text-spray">you&apos;re invited!</p>
+    <section className="card mx-auto mt-6 flex w-full max-w-md flex-col items-center gap-3 p-7 text-center sm:p-9">
+      <p className="font-marker text-xl text-accent">you&apos;re invited!</p>
       <p className="text-sm text-zinc-400">Come join the group</p>
       <h1 className="text-3xl font-bold tracking-tight break-words">{preview.group_name}</h1>
       <p className="text-sm text-zinc-400">
         {preview.member_count} {preview.member_count === 1 ? "member" : "members"}
+      </p>
+      <p className="mt-1 text-sm leading-relaxed text-zinc-300">
+        You&apos;ll see the group&apos;s deadlines and who is done, and get reminders before each
+        one.
       </p>
       {errorKey && (
         <p role="alert" className="text-sm text-[#ff9a9a]">

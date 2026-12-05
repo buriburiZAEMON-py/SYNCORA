@@ -66,26 +66,6 @@ export function EventForm({
       {eventId && <input type="hidden" name="eventId" value={eventId} />}
 
       <label className="flex flex-col gap-1.5 text-sm text-zinc-300">
-        Type{" "}
-        <span className="text-zinc-400">
-          (optional{applyTemplates ? ", fills in suggested reminders" : ""})
-        </span>
-        <select
-          name="category"
-          value={category}
-          onChange={(e) => pickType(e.target.value)}
-          className={inputClass}
-        >
-          <option value="">No type</option>
-          {EVENT_TEMPLATES.map((t) => (
-            <option key={t.key} value={t.key}>
-              {t.label}
-            </option>
-          ))}
-        </select>
-      </label>
-
-      <label className="flex flex-col gap-1.5 text-sm text-zinc-300">
         Title
         <input
           name="title"
@@ -93,17 +73,6 @@ export function EventForm({
           maxLength={120}
           defaultValue={defaults.title}
           placeholder={template?.titleHint ?? "Submit hackathon project"}
-          className={inputClass}
-        />
-      </label>
-      <label className="flex flex-col gap-1.5 text-sm text-zinc-300">
-        Description <span className="text-zinc-400">(optional)</span>
-        <textarea
-          name="description"
-          maxLength={2000}
-          rows={3}
-          defaultValue={defaults.description}
-          placeholder={template?.descriptionHint}
           className={inputClass}
         />
       </label>
@@ -121,43 +90,86 @@ export function EventForm({
         </span>
       </label>
 
-      {/* key: picking a template re-renders the checkboxes with its schedule. */}
-      <fieldset key={preset.n} className="flex flex-col gap-1.5 text-sm text-zinc-300">
-        <legend className="mb-1">Remind everyone</legend>
-        <div className="flex flex-wrap gap-x-4 gap-y-2">
-          {REMINDER_OFFSET_OPTIONS.map((minutes) => (
-            <label key={minutes} className="flex min-h-9 items-center gap-2">
+      {/* Declutter pass: title and deadline are all most events need; the rest is one tap
+          away. The reminder defaults already fit most deadlines. */}
+      <details className="group rounded-2xl border border-white/10 px-4 open:pb-4">
+        <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 text-sm font-semibold text-zinc-200 [&::-webkit-details-marker]:hidden">
+          Type, notes and reminders
+          <span aria-hidden="true" className="text-zinc-400 group-open:rotate-180">
+            ▾
+          </span>
+        </summary>
+        <div className="flex flex-col gap-4 pt-1">
+          <label className="flex flex-col gap-1.5 text-sm text-zinc-300">
+            Type{" "}
+            <span className="text-zinc-400">
+              (optional{applyTemplates ? ", fills in suggested reminders" : ""})
+            </span>
+            <select
+              name="category"
+              value={category}
+              onChange={(e) => pickType(e.target.value)}
+              className={inputClass}
+            >
+              <option value="">No type</option>
+              {EVENT_TEMPLATES.map((t) => (
+                <option key={t.key} value={t.key}>
+                  {t.label}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="flex flex-col gap-1.5 text-sm text-zinc-300">
+            Description <span className="text-zinc-400">(optional)</span>
+            <textarea
+              name="description"
+              maxLength={2000}
+              rows={3}
+              defaultValue={defaults.description}
+              placeholder={template?.descriptionHint}
+              className={inputClass}
+            />
+          </label>
+          {/* key: picking a template re-renders the checkboxes with its schedule. */}
+          <fieldset key={preset.n} className="flex flex-col gap-1.5 text-sm text-zinc-300">
+            <legend className="mb-1">Remind everyone</legend>
+            <div className="flex flex-wrap gap-x-4 gap-y-2">
+              {REMINDER_OFFSET_OPTIONS.map((minutes) => (
+                <label key={minutes} className="flex min-h-9 items-center gap-2">
+                  <input
+                    type="checkbox"
+                    name="offsets"
+                    value={minutes}
+                    defaultChecked={preset.offsets.includes(minutes)}
+                    className="size-4 accent-accent"
+                  />
+                  {formatOffset(minutes)}
+                </label>
+              ))}
+            </div>
+            <label className="mt-2 flex items-start gap-2">
               <input
                 type="checkbox"
-                name="offsets"
-                value={minutes}
-                defaultChecked={preset.offsets.includes(minutes)}
-                className="size-4 accent-accent"
+                name="escalate"
+                defaultChecked={preset.escalate}
+                className="mt-1 size-4 accent-accent"
               />
-              {formatOffset(minutes)}
+              <span>
+                Escalate for people who haven&apos;t finished: extra, more urgent reminders{" "}
+                {escalationText} before the deadline.
+              </span>
             </label>
-          ))}
+          </fieldset>
         </div>
-        <label className="mt-2 flex items-start gap-2">
-          <input
-            type="checkbox"
-            name="escalate"
-            defaultChecked={preset.escalate}
-            className="mt-1 size-4 accent-accent"
-          />
-          <span>
-            Escalate for people who haven&apos;t finished: extra, more urgent reminders{" "}
-            {escalationText} before the deadline.
-          </span>
-        </label>
-      </fieldset>
+      </details>
 
       {state && !state.ok && (
         <p role="alert" className="text-sm text-[#ff9a9a]">
           {state.message}
         </p>
       )}
-      <button type="submit" disabled={pending} className="btn btn-primary self-start px-6">
+      <button type="submit" disabled={pending} className="btn btn-primary min-h-12 w-full px-6">
         {pending ? "Saving…" : submitLabel}
       </button>
     </form>

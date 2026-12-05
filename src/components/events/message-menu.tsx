@@ -7,8 +7,10 @@ import { REACTIONS } from "@/lib/updates/text";
 type Action = (formData: FormData) => Promise<void>;
 
 /**
- * 9A Options for one update or reply, opened by right-click, a long press (phones) or the
- * keyboard's menu key / Shift+F10 on the focused message. Shows only what the person may do
+ * 9A Options for one update or reply, opened by the small ⋯ "Message options" button
+ * (declutter pass: gestures can't be discovered, so there is always a visible way in; always
+ * shown on touch screens, on hover or focus with a mouse), right-click, a long press (phones)
+ * or the keyboard's menu key / Shift+F10 on the focused message. Shows only what the person may do
  * (the database re-checks everything): reactions (replies), Edit (own), Delete (by role).
  * Nothing to offer: the browser's normal menu stays.
  */
@@ -159,7 +161,7 @@ export function MessageMenu({
       aria-haspopup={hasOptions ? "menu" : undefined}
       className={
         hasOptions
-          ? "rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent [-webkit-touch-callout:none]"
+          ? "group/msg relative rounded-lg pr-10 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent [-webkit-touch-callout:none]"
           : undefined
       }
       onContextMenu={(e) => {
@@ -177,6 +179,27 @@ export function MessageMenu({
       onPointerCancel={() => press.current && clearTimeout(press.current)}
     >
       {children}
+      {hasOptions && (
+        <button
+          type="button"
+          aria-label={`Message options: ${label.toLowerCase()}`}
+          aria-haspopup="menu"
+          aria-expanded={!!menu}
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={(e) => {
+            const r = e.currentTarget.getBoundingClientRect();
+            if (menu) close(true);
+            else setMenu({ x: r.right - 208, y: r.bottom + 4 });
+          }}
+          className="absolute top-0 right-0 flex size-9 items-center justify-center rounded-full text-zinc-400 group-focus-within/msg:opacity-100 group-hover/msg:opacity-100 hover:bg-white/10 hover:text-white focus-visible:opacity-100 [@media(hover:hover)]:opacity-0"
+        >
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+            <circle cx="5" cy="12" r="2" />
+            <circle cx="12" cy="12" r="2" />
+            <circle cx="19" cy="12" r="2" />
+          </svg>
+        </button>
+      )}
       {menu && (
         <div
           ref={menuRef}

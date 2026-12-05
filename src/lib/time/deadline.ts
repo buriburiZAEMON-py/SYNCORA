@@ -94,6 +94,21 @@ export function formatCountdownShort(deadlineIso: string, now: DateTime = DateTi
   return `${seconds}s`;
 }
 
+/** The live seconds countdown only runs in the last day (owner decision 2026-12-05). */
+export const LIVE_COUNTDOWN_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Calm "time left" for deadlines more than a day away (declutter pass): "in 1 day",
+ * "in 3 days", rounded down like the countdown. Inside the last day it returns null, and the
+ * caller shows the live countdown instead.
+ */
+export function formatDueIn(deadlineIso: string, now: DateTime = DateTime.utc()): string | null {
+  const ms = DateTime.fromISO(deadlineIso, { zone: "utc" }).toMillis() - now.toMillis();
+  if (ms < LIVE_COUNTDOWN_MS) return null;
+  const days = Math.floor(ms / LIVE_COUNTDOWN_MS);
+  return `in ${days} ${days === 1 ? "day" : "days"}`;
+}
+
 /** "3 days before", "2 hours before", "1 week before", "At the deadline". */
 export function formatOffset(minutes: number): string {
   if (minutes === 0) return "At the deadline";

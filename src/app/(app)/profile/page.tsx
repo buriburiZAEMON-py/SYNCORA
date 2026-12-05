@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { CalendarFeedSettings } from "@/components/calendar/calendar-feed-settings";
 import { GoogleCalendarCard } from "@/components/calendar/google-calendar-card";
 import { InstallApp } from "@/components/pwa/install-app";
+import { LogoutButton } from "@/components/pwa/logout-button";
 import { PushSettings } from "@/components/pwa/push-settings";
 import { avatarFor } from "@/lib/profiles/avatars";
 import { getCurrentUser } from "@/lib/auth/current-user";
@@ -21,13 +22,15 @@ import {
   updateDigestSettings,
   updateProfile,
 } from "./actions";
+import { signOut } from "../actions";
 import { ProfileForm } from "./profile-form";
 
 export const metadata: Metadata = { title: "Profile · SYNCORA" };
 
 /**
- * Profile (9B.2, replaces Settings): name + avatar, push per device (7.4), weekly summary
- * (9.4), Google Calendar (8.3), calendar feed (8.2), install.
+ * Profile, the "Me" tab (9B.2, replaces Settings; declutter pass): name + avatar, then one row
+ * per feature with its status: push per device (7.4), weekly summary (9.4), Google Calendar
+ * (8.3) and calendar feed (8.2), install; Log out last.
  */
 export default async function SettingsPage({
   searchParams,
@@ -106,12 +109,32 @@ export default async function SettingsPage({
     added: formatRelative(d.created_at),
   }));
 
+  const enabledDevices = devices.filter((d) => d.enabled).length;
+  const pushStatus =
+    enabledDevices === 0
+      ? "Off"
+      : `On for ${enabledDevices} ${enabledDevices === 1 ? "device" : "devices"}`;
+  const digestStatus = profile.digest_enabled
+    ? `${DIGEST_DAYS[profile.digest_day - 1] ?? "Weekly"}s at ${hourLabel(profile.digest_hour)}`
+    : "Off";
+  const calendarStatus =
+    google?.status === "active"
+      ? "Google Calendar connected"
+      : google?.status === "needs_reconnect"
+        ? "Google Calendar needs reconnecting"
+        : feed
+          ? "Calendar link on"
+          : "Not connected";
+
   return (
-    <section className="mx-auto flex w-full max-w-3xl flex-col gap-5">
-      <h1 className="text-4xl font-bold tracking-tight">Profile</h1>
+    <section className="mx-auto flex w-full max-w-3xl flex-col gap-6">
+      <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Profile</h1>
 
       {profileMessage && (
-        <p role="status" className="glass rounded-2xl! px-4 py-3 text-sm">
+        <p
+          role="status"
+          className="rounded-2xl border border-accent/30 bg-accent/10 px-4 py-3 text-sm"
+        >
           {profileMessage}
         </p>
       )}
@@ -121,22 +144,17 @@ export default async function SettingsPage({
         action={updateProfile}
       />
 
-      <div className="grid gap-5 md:grid-cols-2">
-        <section className="glass flex flex-col gap-3 p-5" aria-labelledby="notifications-heading">
-          <h2 id="notifications-heading" className="text-lg font-semibold">
-            Notifications
-          </h2>
+      {/* Declutter pass: one row per feature with its status; details open on tap. */}
+      <div className="flex flex-col divide-y divide-white/10 border-y border-white/10">
+        <SettingRow id="notifications" title="Notifications" status={pushStatus}>
           <PushSettings
             devices={devices}
             setDeviceEnabled={setDeviceEnabled}
             removeDevice={removeDevice}
           />
-        </section>
+        </SettingRow>
 
-        <section className="glass flex flex-col gap-3 p-5" aria-labelledby="summary-heading">
-          <h2 id="summary-heading" className="text-lg font-semibold">
-            Weekly summary
-          </h2>
+        <SettingRow id="summary" title="Weekly summary" status={digestStatus} open={!!digest}>
           <p className="text-sm text-zinc-400">
             What&apos;s due in the next 7 days, once a week ({profile.timezone}).
           </p>
@@ -184,53 +202,93 @@ export default async function SettingsPage({
               </button>
             </div>
           </form>
-        </section>
+        </SettingRow>
+
+        <SettingRow
+          id="calendar"
+          title="Calendar"
+          status={calendarStatus}
+          open={typeof calendar === "string"}
+        >
+          <GoogleCalendarCard
+            configured={isGoogleCalendarConfigured()}
+            link={
+              google
+                ? {
+                    email: google.google_email,
+                    status: google.status === "needs_reconnect" ? "needs_reconnect" : "active",
+                    lastSynced: google.last_synced_at
+                      ? formatRelative(google.last_synced_at)
+                      : null,
+                    lastError: google.last_error,
+                  }
+                : null
+            }
+            result={typeof calendar === "string" ? calendar : null}
+            disconnect={disconnectGoogleCalendar}
+            syncNow={syncGoogleCalendarNow}
+          />
+          <h3 className="mt-2 font-medium">Apple Calendar, Outlook and others</h3>
+          <CalendarFeedSettings
+            active={
+              feed
+                ? {
+                    created: formatRelative(feed.created_at),
+                    lastUsed: feed.last_used_at ? formatRelative(feed.last_used_at) : null,
+                  }
+                : null
+            }
+            createCalendarFeed={createCalendarFeed}
+            revokeCalendarFeed={revokeCalendarFeed}
+          />
+        </SettingRow>
+
+        {/* Hidden when SYNCORA already runs as an installed app. */}
+        <div className="[@media(display-mode:standalone)]:hidden">
+          <SettingRow id="install" title="Install the app" status="Open it from your home screen">
+            <p className="text-sm text-zinc-400">
+              Open SYNCORA like an app, full screen, from your home screen or desktop. On iPhone,
+              installing it is also what lets reminders reach your phone.
+            </p>
+            <InstallApp />
+          </SettingRow>
+        </div>
       </div>
 
-      <section className="glass flex flex-col gap-3 p-5" aria-labelledby="calendar-heading">
-        <h2 id="calendar-heading" className="text-lg font-semibold">
-          Calendar
-        </h2>
-        <GoogleCalendarCard
-          configured={isGoogleCalendarConfigured()}
-          link={
-            google
-              ? {
-                  email: google.google_email,
-                  status: google.status === "needs_reconnect" ? "needs_reconnect" : "active",
-                  lastSynced: google.last_synced_at ? formatRelative(google.last_synced_at) : null,
-                  lastError: google.last_error,
-                }
-              : null
-          }
-          result={typeof calendar === "string" ? calendar : null}
-          disconnect={disconnectGoogleCalendar}
-          syncNow={syncGoogleCalendarNow}
-        />
-        <h3 className="mt-2 font-medium">Apple Calendar, Outlook and others</h3>
-        <CalendarFeedSettings
-          active={
-            feed
-              ? {
-                  created: formatRelative(feed.created_at),
-                  lastUsed: feed.last_used_at ? formatRelative(feed.last_used_at) : null,
-                }
-              : null
-          }
-          createCalendarFeed={createCalendarFeed}
-          revokeCalendarFeed={revokeCalendarFeed}
-        />
-      </section>
-
-      <section className="glass flex flex-col gap-3 p-5" aria-labelledby="install-heading">
-        <h2 id="install-heading" className="text-lg font-semibold">
-          Install the app
-        </h2>
-        <p className="text-sm text-zinc-400">
-          Open SYNCORA like an app, full screen, from your home screen or desktop.
-        </p>
-        <InstallApp />
-      </section>
+      <LogoutButton
+        action={signOut}
+        className="btn min-h-12 w-full border-white/16 text-[#ffb3b3] sm:w-auto sm:self-start sm:px-6"
+      />
     </section>
+  );
+}
+
+/** One feature of the profile: title and status on the row, the settings inside. */
+function SettingRow({
+  id,
+  title,
+  status,
+  open = false,
+  children,
+}: {
+  id: string;
+  title: string;
+  status: string;
+  open?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <details id={id} open={open} className="group scroll-mt-24">
+      <summary className="flex min-h-16 cursor-pointer list-none items-center justify-between gap-4 py-3 hover:text-white [&::-webkit-details-marker]:hidden">
+        <span className="min-w-0">
+          <span className="block font-semibold">{title}</span>
+          <span className="block truncate text-sm text-zinc-400">{status}</span>
+        </span>
+        <span aria-hidden="true" className="text-zinc-400 group-open:rotate-180">
+          ▾
+        </span>
+      </summary>
+      <div className="flex flex-col gap-3 pb-5">{children}</div>
+    </details>
   );
 }

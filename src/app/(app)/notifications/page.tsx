@@ -16,7 +16,8 @@ import { markAllRead } from "./actions";
 export const metadata: Metadata = { title: "Reminders · SYNCORA" };
 
 /**
- * 6.4 In-app reminder list: newest first, unread highlighted, each links to its event.
+ * 6.4 In-app reminder list: newest first under "Today" and "Earlier", unread highlighted, each
+ * links to its event; plain rows, no box per item (declutter pass).
  * 9.3 The newest reminder of an unfinished, upcoming event can be snoozed from here.
  */
 export default async function NotificationsPage({
@@ -48,6 +49,11 @@ export default async function NotificationsPage({
     (n) => !n.event_id || (n.events?.deadline_at ?? "") > nowIso,
   );
   const unread = items.filter((n) => !n.read_at).length;
+  const startOfToday = DateTime.utc().setZone(timezone).startOf("day").toUTC().toISO() ?? "";
+  const groupsOfItems = [
+    { key: "today", title: "Today", list: items.filter((n) => n.created_at >= startOfToday) },
+    { key: "earlier", title: "Earlier", list: items.filter((n) => n.created_at < startOfToday) },
+  ].filter((g) => g.list.length > 0);
 
   // Snooze buttons: only on the newest reminder per event, if you haven't finished it.
   const eventIds = [...new Set(items.map((n) => n.event_id).filter((id) => id !== null))];
@@ -89,86 +95,97 @@ export default async function NotificationsPage({
       </div>
 
       {snoozeMessage && (
-        <p role="status" className="glass rounded-2xl! px-4 py-3 text-sm">
+        <p
+          role="status"
+          className="rounded-2xl border border-accent/30 bg-accent/10 px-4 py-3 text-sm"
+        >
           {snoozeMessage}
         </p>
       )}
 
       {items.length === 0 ? (
-        <p className="glass p-6 text-center text-zinc-400">
+        <p className="py-6 text-zinc-400">
           No reminders yet. They appear here at the times set on each event.
         </p>
       ) : (
-        <ul className="flex flex-col gap-3">
-          {items.map((n) => {
-            const content = (
-              <div className="flex items-start gap-3.5 p-4">
-                <span
-                  aria-hidden
-                  className={`mt-2 size-2.5 shrink-0 rounded-full ${n.read_at ? "bg-white/15" : "bg-accent shadow-[0_0_10px_rgb(198_255_61/0.7)]"}`}
-                />
-                <div className="flex min-w-0 flex-1 flex-col gap-1">
-                  <p className={`truncate ${n.read_at ? "text-zinc-300" : "font-bold"}`}>
-                    {n.kind === "update" && (
-                      <span className="mr-2 rounded-full bg-spray/16 px-2 py-0.5 text-xs font-semibold text-[#ff8cc4]">
-                        Update
-                      </span>
+        groupsOfItems.map((g) => (
+          <section key={g.key} aria-labelledby={`when-${g.key}`}>
+            <h2
+              id={`when-${g.key}`}
+              className="text-xs font-semibold tracking-[0.12em] text-zinc-400 uppercase"
+            >
+              {g.title}
+            </h2>
+            <ul className="mt-1 flex flex-col divide-y divide-white/[0.07]">
+              {g.list.map((n) => {
+                const content = (
+                  <div className="flex items-start gap-3.5 py-3.5">
+                    <span
+                      aria-hidden
+                      className={`mt-2 size-2.5 shrink-0 rounded-full ${n.read_at ? "bg-white/15" : "bg-accent shadow-[0_0_10px_rgb(198_255_61/0.7)]"}`}
+                    />
+                    <div className="flex min-w-0 flex-1 flex-col gap-1">
+                      <p className={`truncate ${n.read_at ? "text-zinc-300" : "font-bold"}`}>
+                        {n.kind === "update" && (
+                          <span className="mr-2 rounded-full bg-spray/16 px-2 py-0.5 text-xs font-semibold text-[#ff8cc4]">
+                            Update
+                          </span>
+                        )}
+                        {n.kind === "digest" && (
+                          <span className="mr-2 rounded-full bg-white/10 px-2 py-0.5 text-xs font-semibold text-zinc-200">
+                            Weekly
+                          </span>
+                        )}
+                        {n.title}
+                        {!n.read_at && <span className="sr-only"> (unread)</span>}
+                      </p>
+                      <p className="text-sm text-zinc-400">
+                        {n.body}
+                        {n.events?.deadline_at &&
+                          ` · ${formatInZone(n.events.deadline_at, timezone)}`}
+                      </p>
+                      <p className="text-xs text-zinc-500">{formatRelative(n.created_at)}</p>
+                    </div>
+                  </div>
+                );
+                const choices = snoozable.get(n.id);
+                return (
+                  <li key={n.id} className="-mx-3 px-3">
+                    {n.link ? (
+                      <Link href={n.link} className="-mx-3 block rounded-xl px-3 hover:bg-white/4">
+                        {content}
+                      </Link>
+                    ) : (
+                      content
                     )}
-                    {n.kind === "digest" && (
-                      <span className="mr-2 rounded-full bg-white/10 px-2 py-0.5 text-xs font-semibold text-zinc-200">
-                        Weekly
-                      </span>
-                    )}
-                    {n.title}
-                    {!n.read_at && <span className="sr-only"> (unread)</span>}
-                  </p>
-                  <p className="text-sm text-zinc-400">
-                    {n.body}
-                    {n.events?.deadline_at && ` · ${formatInZone(n.events.deadline_at, timezone)}`}
-                  </p>
-                  <p className="text-xs text-zinc-500">{formatRelative(n.created_at)}</p>
-                </div>
-              </div>
-            );
-            const choices = snoozable.get(n.id);
-            return (
-              <li
-                key={n.id}
-                className={`glass overflow-hidden ${n.read_at ? "opacity-80" : "border-accent/30!"}`}
-              >
-                {n.link ? (
-                  <Link href={n.link} className="block rounded-[inherit] hover:bg-white/4">
-                    {content}
-                  </Link>
-                ) : (
-                  content
-                )}
-                {choices && n.events && n.event_id && (
-                  <form
-                    action={snoozeReminders}
-                    className="flex flex-wrap items-center gap-2 px-4 pb-4 pl-10 text-sm"
-                  >
-                    <input type="hidden" name="groupId" value={n.events.group_id} />
-                    <input type="hidden" name="eventId" value={n.event_id} />
-                    <input type="hidden" name="back" value="notifications" />
-                    <span className="text-zinc-400">Snooze:</span>
-                    {choices.map((c) => (
-                      <button
-                        key={c.option}
-                        type="submit"
-                        name="option"
-                        value={c.option}
-                        className="btn min-h-9 px-3.5 text-xs"
+                    {choices && n.events && n.event_id && (
+                      <form
+                        action={snoozeReminders}
+                        className="flex flex-wrap items-center gap-2 pb-3.5 pl-6 text-sm"
                       >
-                        {c.label}
-                      </button>
-                    ))}
-                  </form>
-                )}
-              </li>
-            );
-          })}
-        </ul>
+                        <input type="hidden" name="groupId" value={n.events.group_id} />
+                        <input type="hidden" name="eventId" value={n.event_id} />
+                        <input type="hidden" name="back" value="notifications" />
+                        <span className="text-zinc-400">Snooze:</span>
+                        {choices.map((c) => (
+                          <button
+                            key={c.option}
+                            type="submit"
+                            name="option"
+                            value={c.option}
+                            className="btn min-h-9 px-3.5 text-xs"
+                          >
+                            {c.label}
+                          </button>
+                        ))}
+                      </form>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        ))
       )}
     </section>
   );
