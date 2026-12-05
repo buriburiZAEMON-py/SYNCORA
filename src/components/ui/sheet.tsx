@@ -1,0 +1,124 @@
+"use client";
+
+import { useEffect, useId, useRef, type ReactNode } from "react";
+
+/**
+ * A dialog for the rarely used things (9B clean layouts): forms that used to sit on the page
+ * as big boxes now open here. Centred on wide screens, a bottom sheet on phones. Opened by
+ * any `OpenSheetButton` (or menu item) that names its id; Escape, the ✕ or a click on the
+ * dimmed backdrop closes it.
+ */
+export function Sheet({
+  id,
+  title,
+  description,
+  openOnLoad = false,
+  wide = false,
+  children,
+}: {
+  id: string;
+  title: string;
+  description?: ReactNode;
+  /** Open right away, e.g. after the server sent you back with an error for this form. */
+  openOnLoad?: boolean;
+  wide?: boolean;
+  children: ReactNode;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+
+  useEffect(() => {
+    if (openOnLoad && !ref.current?.open) ref.current?.showModal();
+  }, [openOnLoad]);
+
+  return (
+    <dialog
+      ref={ref}
+      id={id}
+      aria-labelledby={titleId}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) e.currentTarget.close();
+      }}
+      className={`m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] overflow-y-auto overscroll-contain rounded-[26px] border border-white/14 bg-[#1c1c22] p-0 text-zinc-100 shadow-[0_30px_80px_rgb(0_0_0/0.6)] backdrop:bg-[#060608]/75 max-sm:mb-0 max-sm:max-h-[90dvh] max-sm:w-full max-sm:max-w-none max-sm:rounded-b-none ${wide ? "max-w-xl" : "max-w-md"}`}
+    >
+      <div className="flex flex-col gap-4 p-6 pb-7">
+        <div className="flex items-start justify-between gap-3">
+          <h2 id={titleId} className="text-2xl font-bold tracking-tight break-words">
+            {title}
+          </h2>
+          <CloseSheetButton
+            aria-label="Close"
+            className="-mt-1 -mr-2 flex size-10 shrink-0 items-center justify-center rounded-full text-zinc-400 hover:bg-white/10 hover:text-white"
+          >
+            <svg
+              aria-hidden="true"
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.5"
+              strokeLinecap="round"
+            >
+              <path d="M6 6l12 12M18 6L6 18" />
+            </svg>
+          </CloseSheetButton>
+        </div>
+        {description && <div className="-mt-2 text-zinc-400">{description}</div>}
+        {children}
+      </div>
+    </dialog>
+  );
+}
+
+export function openSheet(id: string) {
+  const el = document.getElementById(id);
+  if (el instanceof HTMLDialogElement && !el.open) el.showModal();
+}
+
+/** A button that opens the sheet with this id. */
+export function OpenSheetButton({
+  target,
+  className,
+  children,
+  ...rest
+}: {
+  target: string;
+  className?: string;
+  children: ReactNode;
+  "aria-label"?: string;
+}) {
+  return (
+    <button
+      type="button"
+      aria-haspopup="dialog"
+      className={className}
+      onClick={() => openSheet(target)}
+      {...rest}
+    >
+      {children}
+    </button>
+  );
+}
+
+/** Closes the sheet it sits in. */
+export function CloseSheetButton({
+  className,
+  children,
+  ...rest
+}: {
+  className?: string;
+  children: ReactNode;
+  "aria-label"?: string;
+}) {
+  return (
+    <button
+      type="button"
+      className={className}
+      onClick={(e) => e.currentTarget.closest("dialog")?.close()}
+      {...rest}
+    >
+      {children}
+    </button>
+  );
+}

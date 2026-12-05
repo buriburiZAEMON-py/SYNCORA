@@ -131,7 +131,12 @@ export async function markDone(formData: FormData): Promise<void> {
   await requestGoogleCalendarSync([user.id]);
 
   revalidatePath(`/groups/${groupId}`);
-  redirect(`/groups/${groupId}/events/${eventId}`);
+  // From the group page's spotlight card: stay on the group page.
+  redirect(
+    formData.get("back") === "group"
+      ? `/groups/${groupId}`
+      : `/groups/${groupId}/events/${eventId}`,
+  );
 }
 
 /** 5.1 Undo your own done mark. */
@@ -146,7 +151,12 @@ export async function undoDone(formData: FormData): Promise<void> {
   await requestGoogleCalendarSync([user.id]);
 
   revalidatePath(`/groups/${groupId}`);
-  redirect(`/groups/${groupId}/events/${eventId}`);
+  // From the group page's spotlight card: stay on the group page.
+  redirect(
+    formData.get("back") === "group"
+      ? `/groups/${groupId}`
+      : `/groups/${groupId}/events/${eventId}`,
+  );
 }
 
 /** 5.3 Nudge a pending member. Limits are enforced in the database function. */

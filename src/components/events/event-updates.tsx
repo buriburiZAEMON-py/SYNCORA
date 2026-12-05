@@ -56,25 +56,42 @@ export function LinkifiedText({ text }: { text: string }) {
   );
 }
 
+const ROLE_BADGE: Record<GroupRole, string | null> = {
+  owner: "bg-accent/15 text-accent",
+  admin: "bg-spray/15 text-[#ff8cc4]",
+  member: null,
+};
+
 function MessageHeader({
   name,
   avatar,
   size,
   createdAt,
   edited,
+  role,
 }: {
   name: string;
   avatar: AvatarKey;
   size: number;
   createdAt: string;
   edited: boolean;
+  role?: GroupRole | null;
 }) {
+  const badge = role ? ROLE_BADGE[role] : null;
   return (
     <div className="flex items-center gap-2.5">
       <Avatar kind={avatar} size={size} />
-      <p className="text-xs text-zinc-400">
-        <span className="text-sm font-bold text-white">{name}</span> · {formatRelative(createdAt)}
-        {edited && " · edited"}
+      <p className="flex min-w-0 flex-wrap items-center gap-x-1.5 text-xs text-zinc-400">
+        <span className="text-sm font-bold text-white">{name}</span>
+        {badge && role && (
+          <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${badge}`}>
+            {role === "owner" ? "Owner" : "Admin"}
+          </span>
+        )}
+        <span>
+          · {formatRelative(createdAt)}
+          {edited && " · edited"}
+        </span>
       </p>
     </div>
   );
@@ -89,8 +106,15 @@ function Hidden({ groupId, eventId }: { groupId: string; eventId: string }) {
   );
 }
 
-const smallButton = "btn min-h-10 rounded-xl px-3.5";
+const pill =
+  "inline-flex min-h-9 items-center gap-1 rounded-full border px-2.5 text-sm transition-colors";
 
+/**
+ * The event page's chat column (9B clean layouts, owner pick "summary rail + chat"): composer
+ * on top (newest first, prd F20), each update a tinted bubble with its role badge, only the
+ * reactions in use shown (the rest behind "+"), replies tucked under a thread line and the
+ * reply box folded away until you want it.
+ */
 export function EventUpdates({
   groupId,
   eventId,
@@ -130,20 +154,26 @@ export function EventUpdates({
     <section
       id="updates"
       aria-labelledby="updates-heading"
-      className="flex scroll-mt-24 flex-col gap-3.5"
+      className="flex scroll-mt-24 flex-col gap-5"
     >
-      <div>
-        <h2 id="updates-heading" className="text-2xl font-bold">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <h2 id="updates-heading" className="flex items-center gap-2.5 text-2xl font-bold">
+          <span
+            aria-hidden="true"
+            className="size-2.5 rounded-full bg-accent shadow-[0_0_12px_#c6ff3d]"
+          />
           Updates
         </h2>
-        <p className="mt-1 text-xs text-zinc-400">
-          News about this deadline from the group owner and admins. Removed once the deadline
-          passes. Right-click or long-press a message to edit, delete or react to a reply.
+        <p className="text-xs text-zinc-400">
+          From the owner and admins · cleared when the deadline passes
         </p>
       </div>
 
       {message && (
-        <p role="status" className="glass rounded-2xl! px-4 py-2.5 text-sm">
+        <p
+          role="status"
+          className="rounded-2xl border border-accent/30 bg-accent/10 px-4 py-2.5 text-sm"
+        >
           {message}
         </p>
       )}
@@ -151,10 +181,10 @@ export function EventUpdates({
       {canPostUpdate(myRole) && (
         <form
           action={actions.postUpdate}
-          className="glass flex flex-col gap-2.5 rounded-[1.25rem]! p-4"
+          className="flex flex-col gap-2.5 rounded-[22px] border border-accent/30 bg-[linear-gradient(135deg,rgb(198_255_61/0.10),rgb(20_20_26/0.6)_55%,rgb(255_79_163/0.10))] p-3.5"
         >
           <Hidden groupId={groupId} eventId={eventId} />
-          <label htmlFor="new-update" className="text-sm text-zinc-300">
+          <label htmlFor="new-update" className="sr-only">
             Post an update
           </label>
           <textarea
@@ -162,40 +192,41 @@ export function EventUpdates({
             name="body"
             required
             maxLength={UPDATE_MAX}
-            rows={3}
-            placeholder="e.g. Deadline extended to Sunday, or a registration link"
-            className="field resize-none py-2.5 text-sm"
+            rows={2}
+            placeholder="Write an update for the crew… (a link, a change, a heads-up)"
+            className="field resize-none border-white/12 bg-black/35 py-2.5 text-[15px]"
           />
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center justify-between gap-3">
             <span className="text-xs text-zinc-400">
-              Text and links only, up to {UPDATE_MAX} characters. Everyone is notified.
+              Text and links, up to {UPDATE_MAX} characters. Everyone is notified.
             </span>
-            <button
-              type="submit"
-              className="btn shrink-0 border-white bg-white text-[#141418] hover:bg-zinc-200"
-            >
-              Post update
+            <button type="submit" className="btn btn-primary shrink-0 px-5">
+              Post
             </button>
           </div>
         </form>
       )}
 
       {updates.length === 0 ? (
-        <p className="text-sm text-zinc-400">No updates yet.</p>
+        <div className="rounded-[22px] border border-dashed border-white/15 px-5 py-10 text-center">
+          <p className="font-semibold">No updates yet</p>
+          <p className="mt-1 text-sm text-zinc-400">
+            {canPostUpdate(myRole)
+              ? "Share a link or a heads-up. Everyone gets a notification."
+              : "News from the owner and admins shows up here."}
+          </p>
+        </div>
       ) : (
-        <ol className="flex flex-col gap-4">
-          {updates.map((u) => {
+        <ol className="flex flex-col gap-6">
+          {updates.map((u, index) => {
             const counts = new Map<string, number>();
             for (const r of u.reactions) counts.set(r.reaction, (counts.get(r.reaction) ?? 0) + 1);
             const mine = u.reactions.find((r) => r.userId === meId)?.reaction as
               ReactionKey | undefined;
+            const used = REACTIONS.filter((r) => counts.has(r.key));
             const full = u.replies.length >= REPLIES_PER_UPDATE;
             return (
-              <li
-                key={u.id}
-                id={`update-${u.id}`}
-                className="glass flex scroll-mt-24 flex-col gap-3 rounded-[1.25rem]! px-5 py-4"
-              >
+              <li key={u.id} id={`update-${u.id}`} className="flex scroll-mt-24 flex-col gap-2">
                 <MessageMenu
                   label={`Update by ${u.authorName}`}
                   hidden={{ groupId, eventId, updateId: u.id }}
@@ -221,141 +252,201 @@ export function EventUpdates({
                   <MessageHeader
                     name={u.authorName}
                     avatar={avatars(u.authorId)}
-                    size={34}
+                    size={36}
                     createdAt={u.createdAt}
                     edited={u.edited}
+                    role={roles[u.authorId] ?? null}
                   />
-                  <p className="mt-1 text-[15px] leading-relaxed break-words whitespace-pre-wrap">
+                  <div
+                    className={`mt-2 ml-[2.875rem] rounded-[6px_20px_20px_20px] border px-4 py-3 text-[15px] leading-relaxed break-words whitespace-pre-wrap ${
+                      index === 0
+                        ? "border-accent/30 bg-[linear-gradient(135deg,rgb(198_255_61/0.12),rgb(255_255_255/0.04)_60%,rgb(255_79_163/0.08))]"
+                        : "border-white/10 bg-white/[0.05]"
+                    }`}
+                  >
                     <LinkifiedText text={u.body} />
-                  </p>
+                  </div>
                 </MessageMenu>
 
-                <form action={actions.reactToUpdate} className="flex flex-wrap gap-1">
-                  <Hidden groupId={groupId} eventId={eventId} />
-                  <input type="hidden" name="updateId" value={u.id} />
-                  {REACTIONS.map((r) => {
-                    const count = counts.get(r.key) ?? 0;
-                    const isMine = mine === r.key;
-                    return (
-                      <button
-                        key={r.key}
-                        type="submit"
-                        name="reaction"
-                        value={isMine ? "" : r.key}
-                        aria-pressed={isMine}
-                        aria-label={`${r.label}${count ? ` (${count})` : ""}${isMine ? ", your reaction: tap to remove" : ""}`}
-                        className={`inline-flex min-h-9 items-center rounded-full border px-2.5 text-sm transition-colors ${
-                          isMine
-                            ? "border-accent/60 bg-accent/15"
-                            : "border-white/15 hover:bg-white/8"
-                        }`}
-                      >
-                        <span aria-hidden>{r.emoji}</span>
-                        {count > 0 && (
-                          <span className="ml-1 text-xs text-zinc-300 tabular-nums">{count}</span>
-                        )}
-                      </button>
-                    );
-                  })}
-                </form>
-
-                {u.replies.length > 0 && (
-                  <ul
-                    aria-label="Replies"
-                    className="ml-2 flex flex-col gap-3 border-l-2 border-white/12 pl-4"
+                <div className="ml-[2.875rem] flex flex-col gap-2.5">
+                  <form
+                    action={actions.reactToUpdate}
+                    className="flex flex-wrap items-center gap-1.5"
                   >
-                    {u.replies.map((r) => {
-                      const replyCounts = new Map<string, number>();
-                      for (const x of r.reactions)
-                        replyCounts.set(x.reaction, (replyCounts.get(x.reaction) ?? 0) + 1);
-                      const myReplyReaction =
-                        r.reactions.find((x) => x.userId === meId)?.reaction ?? null;
-                      return (
-                        <li key={r.id} id={`reply-${r.id}`} className="scroll-mt-4 text-sm">
-                          <MessageMenu
-                            label={`Reply by ${r.authorName}`}
-                            hidden={{ groupId, eventId, replyId: r.id }}
-                            react={{ action: actions.reactToReply, mine: myReplyReaction }}
-                            edit={
-                              r.authorId === meId
-                                ? {
-                                    action: actions.editReply,
-                                    body: r.body,
-                                    maxLength: REPLY_MAX,
-                                    multiline: false,
-                                  }
-                                : undefined
-                            }
-                            remove={
-                              canDelete(r.authorId)
-                                ? { action: actions.deleteReply, confirm: "Delete this reply?" }
-                                : undefined
-                            }
-                          >
-                            <MessageHeader
-                              name={r.authorName}
-                              avatar={avatars(r.authorId)}
-                              size={26}
-                              createdAt={r.createdAt}
-                              edited={r.edited}
-                            />
-                            <p className="break-words">
-                              <LinkifiedText text={r.body} />
-                            </p>
-                          </MessageMenu>
-                          {replyCounts.size > 0 && (
-                            <p className="mt-1 flex flex-wrap gap-1" aria-label="Reactions">
-                              {REACTIONS.filter((x) => replyCounts.has(x.key)).map((x) => (
-                                <span
-                                  key={x.key}
-                                  aria-label={`${x.label} ${replyCounts.get(x.key)}${myReplyReaction === x.key ? " (including you)" : ""}`}
-                                  className={`rounded-full border px-2 py-0.5 text-xs ${
-                                    myReplyReaction === x.key
-                                      ? "border-accent/60 bg-accent/15"
-                                      : "border-white/15"
-                                  }`}
-                                >
-                                  <span aria-hidden>{x.emoji}</span>{" "}
-                                  <span className="tabular-nums">{replyCounts.get(x.key)}</span>
-                                </span>
-                              ))}
-                            </p>
-                          )}
-                        </li>
-                      );
-                    })}
-                  </ul>
-                )}
-
-                {full ? (
-                  <p className="text-xs text-zinc-400">
-                    Replies are closed ({REPLIES_PER_UPDATE} of {REPLIES_PER_UPDATE}).
-                  </p>
-                ) : (
-                  <form action={actions.replyToUpdate} className="flex gap-2">
                     <Hidden groupId={groupId} eventId={eventId} />
                     <input type="hidden" name="updateId" value={u.id} />
-                    <label className="sr-only" htmlFor={`reply-${u.id}`}>
-                      Reply to this update
-                    </label>
-                    <input
-                      id={`reply-${u.id}`}
-                      name="body"
-                      required
-                      maxLength={REPLY_MAX}
-                      placeholder={`Reply (${u.replies.length}/${REPLIES_PER_UPDATE})`}
-                      className="field min-h-10 min-w-0 flex-1 rounded-xl text-sm"
-                    />
-                    <button type="submit" className={smallButton}>
-                      Reply
-                    </button>
+                    {used.map((r) => {
+                      const isMine = mine === r.key;
+                      const count = counts.get(r.key) ?? 0;
+                      return (
+                        <button
+                          key={r.key}
+                          type="submit"
+                          name="reaction"
+                          value={isMine ? "" : r.key}
+                          aria-pressed={isMine}
+                          aria-label={`${r.label} (${count})${isMine ? ", your reaction: tap to remove" : ""}`}
+                          className={`${pill} ${isMine ? "border-accent/60 bg-accent/15" : "border-white/14 hover:bg-white/8"}`}
+                        >
+                          <span aria-hidden>{r.emoji}</span>
+                          <span className="text-xs text-zinc-200 tabular-nums">{count}</span>
+                        </button>
+                      );
+                    })}
+                    <details className="group relative">
+                      <summary
+                        aria-label="Add a reaction"
+                        className={`${pill} cursor-pointer list-none border-white/14 text-zinc-400 hover:bg-white/8 hover:text-white [&::-webkit-details-marker]:hidden`}
+                      >
+                        <svg
+                          aria-hidden="true"
+                          width="16"
+                          height="16"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                        >
+                          <circle cx="11" cy="12" r="8" />
+                          <path d="M8 14c1.5 1.6 4.5 1.6 6 0M8.5 9.5h.01M13.5 9.5h.01M20 3v5M17.5 5.5h5" />
+                        </svg>
+                      </summary>
+                      <div className="absolute bottom-full left-0 z-20 mb-2 flex gap-1 rounded-full border border-white/14 bg-[#1c1c22] p-1.5 shadow-[0_16px_40px_rgb(0_0_0/0.55)]">
+                        {REACTIONS.map((r) => {
+                          const isMine = mine === r.key;
+                          return (
+                            <button
+                              key={r.key}
+                              type="submit"
+                              name="reaction"
+                              value={isMine ? "" : r.key}
+                              aria-pressed={isMine}
+                              aria-label={`${r.label}${isMine ? ", your reaction: tap to remove" : ""}`}
+                              className={`flex size-10 items-center justify-center rounded-full text-lg hover:bg-white/10 ${isMine ? "bg-accent/20" : ""}`}
+                            >
+                              <span aria-hidden>{r.emoji}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </details>
                   </form>
-                )}
+
+                  {u.replies.length > 0 && (
+                    <ul
+                      aria-label="Replies"
+                      className="flex flex-col gap-3 border-l-2 border-spray/30 pl-4"
+                    >
+                      {u.replies.map((r) => {
+                        const replyCounts = new Map<string, number>();
+                        for (const x of r.reactions)
+                          replyCounts.set(x.reaction, (replyCounts.get(x.reaction) ?? 0) + 1);
+                        const myReplyReaction =
+                          r.reactions.find((x) => x.userId === meId)?.reaction ?? null;
+                        return (
+                          <li key={r.id} id={`reply-${r.id}`} className="scroll-mt-4 text-sm">
+                            <MessageMenu
+                              label={`Reply by ${r.authorName}`}
+                              hidden={{ groupId, eventId, replyId: r.id }}
+                              react={{ action: actions.reactToReply, mine: myReplyReaction }}
+                              edit={
+                                r.authorId === meId
+                                  ? {
+                                      action: actions.editReply,
+                                      body: r.body,
+                                      maxLength: REPLY_MAX,
+                                      multiline: false,
+                                    }
+                                  : undefined
+                              }
+                              remove={
+                                canDelete(r.authorId)
+                                  ? { action: actions.deleteReply, confirm: "Delete this reply?" }
+                                  : undefined
+                              }
+                            >
+                              <MessageHeader
+                                name={r.authorName}
+                                avatar={avatars(r.authorId)}
+                                size={24}
+                                createdAt={r.createdAt}
+                                edited={r.edited}
+                              />
+                              <p className="mt-1 ml-[2.125rem] break-words text-zinc-200">
+                                <LinkifiedText text={r.body} />
+                              </p>
+                            </MessageMenu>
+                            {replyCounts.size > 0 && (
+                              <p
+                                className="mt-1 ml-[2.125rem] flex flex-wrap gap-1"
+                                aria-label="Reactions"
+                              >
+                                {REACTIONS.filter((x) => replyCounts.has(x.key)).map((x) => (
+                                  <span
+                                    key={x.key}
+                                    aria-label={`${x.label} ${replyCounts.get(x.key)}${myReplyReaction === x.key ? " (including you)" : ""}`}
+                                    className={`rounded-full border px-2 py-0.5 text-xs ${
+                                      myReplyReaction === x.key
+                                        ? "border-accent/60 bg-accent/15"
+                                        : "border-white/15"
+                                    }`}
+                                  >
+                                    <span aria-hidden>{x.emoji}</span>{" "}
+                                    <span className="tabular-nums">{replyCounts.get(x.key)}</span>
+                                  </span>
+                                ))}
+                              </p>
+                            )}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+
+                  {full ? (
+                    <p className="text-xs text-zinc-400">
+                      Replies are closed ({REPLIES_PER_UPDATE} of {REPLIES_PER_UPDATE}).
+                    </p>
+                  ) : (
+                    <details className="group">
+                      <summary className="inline-flex min-h-9 cursor-pointer list-none items-center text-sm font-semibold text-accent hover:underline group-open:hidden [&::-webkit-details-marker]:hidden">
+                        Reply
+                        {u.replies.length > 0 && (
+                          <span className="ml-1.5 font-normal text-zinc-400">
+                            ({u.replies.length}/{REPLIES_PER_UPDATE})
+                          </span>
+                        )}
+                      </summary>
+                      <form action={actions.replyToUpdate} className="flex gap-2">
+                        <Hidden groupId={groupId} eventId={eventId} />
+                        <input type="hidden" name="updateId" value={u.id} />
+                        <label className="sr-only" htmlFor={`reply-${u.id}`}>
+                          Reply to this update
+                        </label>
+                        <input
+                          id={`reply-${u.id}`}
+                          name="body"
+                          required
+                          maxLength={REPLY_MAX}
+                          placeholder={`Reply (${u.replies.length}/${REPLIES_PER_UPDATE})`}
+                          className="field min-h-10 min-w-0 flex-1 rounded-xl text-sm"
+                        />
+                        <button type="submit" className="btn min-h-10 rounded-xl px-3.5">
+                          Send
+                        </button>
+                      </form>
+                    </details>
+                  )}
+                </div>
               </li>
             );
           })}
         </ol>
       )}
+      <p className="text-xs text-zinc-500">
+        Right-click or long-press a message to edit, delete or react to a reply.
+      </p>
     </section>
   );
 }

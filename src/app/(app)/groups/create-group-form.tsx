@@ -8,6 +8,7 @@ import { createGroup } from "./actions";
 
 const inputClass = "field w-full py-2 text-base";
 
+/** 3.1 Create a group. Lives in the "New group" sheet (9B clean layouts). */
 export function CreateGroupForm() {
   const [state, formAction, pending] = useActionState<ActionResult | null, FormData>(
     createGroup,
@@ -15,12 +16,7 @@ export function CreateGroupForm() {
   );
 
   return (
-    <form
-      action={formAction}
-      id="create-group"
-      className="glass flex scroll-mt-24 flex-col gap-4 p-5 sm:p-6"
-    >
-      <h2 className="text-xl font-bold">Create a group</h2>
+    <form action={formAction} className="flex flex-col gap-4">
       <label className="flex flex-col gap-1.5 text-sm text-zinc-300">
         Name
         <input
@@ -40,7 +36,7 @@ export function CreateGroupForm() {
           {state.message}
         </p>
       )}
-      <button type="submit" disabled={pending} className="btn btn-primary self-start px-6">
+      <button type="submit" disabled={pending} className="btn btn-primary min-h-12 w-full">
         {pending ? "Creating…" : "Create group"}
       </button>
     </form>

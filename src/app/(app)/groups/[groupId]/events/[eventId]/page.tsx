@@ -3,12 +3,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
-import { ConfirmSubmitButton } from "@/components/confirm-submit-button";
 import { Countdown } from "@/components/events/countdown";
 import { EventForm } from "@/components/events/event-form";
 import { EventUpdates, type EventUpdateView } from "@/components/events/event-updates";
 import { TiltCard } from "@/components/events/tilt-card";
 import { LiveGroupRefresh } from "@/components/live-group-refresh";
+import { MoreMenu, type MoreMenuItem } from "@/components/ui/more-menu";
+import { CloseSheetButton, Sheet } from "@/components/ui/sheet";
 import { getCurrentUser } from "@/lib/auth/current-user";
 import { buildStatus, NUDGE_MESSAGES } from "@/lib/events/status";
 import { categoryLabel } from "@/lib/events/templates";
@@ -46,7 +47,7 @@ import {
 export const metadata: Metadata = { title: "Event · SYNCORA" };
 
 /**
- * Event page: deadline in the viewer's timezone and countdown (4.3), who has finished, done,
+ * Event page (9B clean layouts, owner pick "summary rail + chat"): deadline in the viewer's timezone and countdown (4.3), who has finished, done,
  * nudge and assignments (5.1-5.4), reminder rules (4.5), edit/delete (4.4), live updates (5.5),
  * Event Updates (9A).
  */
@@ -177,74 +178,62 @@ export default async function EventPage({
     reactions: u.event_update_reactions.map((r) => ({ userId: r.user_id, reaction: r.reaction })),
   }));
 
+  const eventMenu: MoreMenuItem[] = canManage
+    ? [
+        { label: "Edit event", sheet: "edit-event" },
+        { label: "Delete event", sheet: "delete-event", danger: true },
+      ]
+    : [];
+
   return (
-    <section className="flex flex-col gap-5">
+    <section className="grid items-start gap-8 lg:grid-cols-[21rem_minmax(0,1fr)] lg:gap-0">
       <LiveGroupRefresh groupId={event.group_id} />
-      <Link
-        href={`/groups/${event.group_id}`}
-        className="-my-2.5 inline-flex min-h-10 items-center self-start text-sm text-zinc-400 hover:text-white"
-      >
-        ← {event.groups?.name ?? "Group"}
-      </Link>
 
-      {errorKey === "forbidden" && (
-        <p
-          role="alert"
-          className="glass rounded-2xl! border-amber-300/40! px-4 py-3 text-sm text-amber-100"
+      {/* Summary rail: everything about the deadline in one place. */}
+      <aside className="flex min-w-0 flex-col gap-6 lg:border-r lg:border-white/10 lg:pr-8">
+        <Link
+          href={`/groups/${event.group_id}`}
+          className="-my-2.5 inline-flex min-h-10 items-center self-start text-sm text-zinc-400 hover:text-white"
         >
-          Only the event&apos;s creator and group admins can change this event.
-        </p>
-      )}
+          ← {event.groups?.name ?? "Group"}
+        </Link>
 
-      {myNudges.length > 0 && (
-        <p
-          role="status"
-          className="flex flex-wrap items-center gap-2.5 rounded-2xl border border-spray/40 bg-spray/14 px-4 py-3 text-[15px]"
-        >
-          <span className="font-marker text-[#ff8cc4]">psst!</span>
-          {myNudges[0]?.sender?.display_name || "Someone"} nudged you{" "}
-          {formatRelative(myNudges[0]?.created_at ?? nowIso)}. Mark it done when you&apos;ve
-          finished.
-        </p>
-      )}
-      {(nudgeMessage || snoozeMessage) && (
-        <p role="status" className="glass rounded-2xl! px-4 py-3 text-sm">
-          {nudgeMessage ?? snoozeMessage}
-        </p>
-      )}
-
-      <TiltCard className="glass p-6 sm:p-7">
-        <div className="flex flex-wrap items-center justify-between gap-7">
-          <div className="flex min-w-0 flex-[1_1_22rem] flex-col gap-2.5">
-            <div className="flex flex-wrap items-center gap-2 text-sm text-zinc-400">
+        <TiltCard className="glass relative overflow-hidden border-accent/30! bg-[linear-gradient(160deg,rgb(198_255_61/0.16),rgb(255_255_255/0.05)_45%,rgb(255_79_163/0.16))]! p-5">
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2">
               {typeLabel && (
-                <span className="rounded-full bg-white/10 px-2.5 py-1 text-xs text-zinc-300">
+                <span className="rounded-full bg-black/30 px-2.5 py-1 text-xs font-semibold text-accent">
                   {typeLabel}
                 </span>
               )}
-              <span>
-                {isPast ? "Was due" : "Due"} {formatInZone(event.deadline_at, timezone)}
-              </span>
+              {escalates && (
+                <span className="rounded-full bg-spray/20 px-2.5 py-1 text-xs font-semibold text-[#ffb8dc]">
+                  Escalating
+                </span>
+              )}
             </div>
-            <h1 className="text-3xl font-bold tracking-tight break-words sm:text-4xl">
-              {event.title}
-            </h1>
-            <p className="text-sm text-zinc-400">
-              Added by {event.creator?.display_name || "a former member"} · updated{" "}
-              {formatRelative(event.updated_at)}
-              {escalates && " · escalating reminders on"}
-            </p>
-            <p
-              className={`mt-2 text-4xl font-bold tracking-tight sm:text-5xl ${isPast ? "text-zinc-400" : ""}`}
-            >
-              <Countdown deadline={event.deadline_at} nowIso={nowIso} accentSeconds={!isPast} />
-            </p>
-            {event.description && (
-              <p className="mt-2 whitespace-pre-wrap text-zinc-300">{event.description}</p>
-            )}
+            {eventMenu.length > 0 && <MoreMenu label="Event options" items={eventMenu} />}
           </div>
+          <h1 className="mt-3 text-[1.75rem] leading-tight font-bold tracking-tight break-words">
+            {event.title}
+          </h1>
+          <p className="mt-1.5 text-sm text-zinc-300">
+            {isPast ? "Was due" : "Due"} {formatInZone(event.deadline_at, timezone)}
+          </p>
+          <p className="mt-0.5 text-xs text-zinc-400">
+            Added by {event.creator?.display_name || "a former member"} · updated{" "}
+            {formatRelative(event.updated_at)}
+          </p>
+          <p
+            className={`mt-5 text-[2.1rem] leading-none font-bold tracking-tight ${isPast ? "text-zinc-400" : "text-[#ff8cc4]"}`}
+          >
+            <Countdown deadline={event.deadline_at} nowIso={nowIso} accentSeconds={!isPast} />
+          </p>
+          {event.description && (
+            <p className="mt-4 text-sm whitespace-pre-wrap text-zinc-300">{event.description}</p>
+          )}
 
-          <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-[0_1_18.75rem]">
+          <div className="mt-5 flex flex-col gap-3">
             {status.rows.some((r) => r.userId === user.id) && (
               <MarkDoneButton
                 groupId={event.group_id}
@@ -257,13 +246,11 @@ export default async function EventPage({
             {mySnooze ? (
               <form
                 action={cancelSnooze}
-                className="flex flex-col items-center gap-2 text-center text-sm text-zinc-300"
+                className="flex flex-wrap items-center justify-between gap-2 text-sm text-zinc-300"
               >
                 <input type="hidden" name="groupId" value={event.group_id} />
                 <input type="hidden" name="eventId" value={event.id} />
-                <span>
-                  Your reminders are snoozed until {formatInZone(mySnooze.until, timezone)}.
-                </span>
+                <span>Snoozed until {formatInZone(mySnooze.until, timezone)}</span>
                 <button type="submit" className="btn min-h-9 px-3.5 text-xs">
                   Cancel snooze
                 </button>
@@ -272,18 +259,18 @@ export default async function EventPage({
               snoozeChoices.length > 0 && (
                 <form
                   action={snoozeReminders}
-                  className="flex flex-wrap items-center justify-center gap-2 text-sm text-zinc-400"
+                  className="flex flex-wrap items-center gap-2 text-sm text-zinc-400"
                 >
                   <input type="hidden" name="groupId" value={event.group_id} />
                   <input type="hidden" name="eventId" value={event.id} />
-                  <span>Snooze my reminders:</span>
+                  <span>Snooze:</span>
                   {snoozeChoices.map((c) => (
                     <button
                       key={c.option}
                       type="submit"
                       name="option"
                       value={c.option}
-                      className="btn min-h-9 px-3.5 text-xs"
+                      className="btn min-h-9 bg-black/20 px-3 text-xs"
                     >
                       {c.label}
                     </button>
@@ -292,142 +279,163 @@ export default async function EventPage({
               )
             )}
           </div>
-        </div>
-      </TiltCard>
+        </TiltCard>
 
-      <div className="flex flex-wrap items-start gap-6">
-        <div className="flex min-w-0 flex-[999_1_34rem] flex-col gap-4">
-          {isPast ? (
-            <p className="glass p-5 text-sm text-zinc-400">
-              This event is over, so its updates have been removed.
-            </p>
-          ) : (
-            <EventUpdates
-              groupId={event.group_id}
-              eventId={event.id}
-              meId={user.id}
-              myRole={role}
-              roles={roles}
-              avatars={(id) => avatarFor(id, avatarKeys.get(id))}
-              updates={updateViews}
-              message={updateMessage}
-              actions={{
-                postUpdate,
-                editUpdate,
-                deleteUpdate,
-                replyToUpdate,
-                editReply,
-                deleteReply,
-                reactToUpdate,
-                reactToReply,
-              }}
-            />
+        <StatusPanel
+          groupId={event.group_id}
+          eventId={event.id}
+          meId={user.id}
+          rows={status.rows}
+          avatars={Object.fromEntries(
+            status.rows.map((r) => [r.userId, avatarFor(r.userId, avatarKeys.get(r.userId))]),
           )}
-        </div>
+          doneCount={status.doneCount}
+          total={status.total}
+          canManage={canManage}
+          isPast={isPast}
+        />
 
-        <aside className="flex min-w-0 flex-[1_1_20rem] flex-col gap-5">
-          <StatusPanel
+        <section
+          className="flex flex-col gap-2.5 border-t border-white/10 pt-5"
+          aria-labelledby="reminders-heading"
+        >
+          <h2
+            id="reminders-heading"
+            className="text-xs font-semibold tracking-[0.12em] text-zinc-400 uppercase"
+          >
+            Reminders
+          </h2>
+          {rules.length === 0 ? (
+            <p className="text-sm text-zinc-400">No reminders for this event.</p>
+          ) : (
+            <ul className="flex flex-col gap-1.5 text-sm">
+              {rules.map((r) => {
+                const at = reminderTime(event.deadline_at, r.offset_minutes, now);
+                return (
+                  <li
+                    key={r.offset_minutes}
+                    className={`flex flex-wrap justify-between gap-x-3 ${at.passed ? "text-zinc-500" : "text-zinc-300"}`}
+                  >
+                    <span>
+                      {formatOffset(r.offset_minutes)}
+                      {r.escalation_level > 0 && (
+                        <span className="ml-1.5 text-xs font-semibold text-spray">
+                          {r.escalation_level >= 2 ? "urgent" : "escalation"}
+                        </span>
+                      )}
+                    </span>
+                    <span className={at.passed ? undefined : "text-zinc-100"}>
+                      {at.passed ? "passed" : formatInZone(at.iso, timezone)}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          {escalates && (
+            <p className="text-xs text-zinc-400">
+              Escalation reminders only go to people who haven&apos;t marked it done.
+            </p>
+          )}
+        </section>
+      </aside>
+
+      {/* Chat column: alerts for you, then the Updates. */}
+      <div className="flex min-w-0 flex-col gap-5 lg:pl-8">
+        {errorKey === "forbidden" && (
+          <p
+            role="alert"
+            className="rounded-2xl border border-amber-300/40 bg-amber-300/10 px-4 py-3 text-sm text-amber-100"
+          >
+            Only the event&apos;s creator and group admins can change this event.
+          </p>
+        )}
+        {myNudges.length > 0 && (
+          <p
+            role="status"
+            className="flex flex-wrap items-center gap-2.5 rounded-2xl border border-spray/40 bg-spray/14 px-4 py-3 text-[15px]"
+          >
+            <span className="font-marker text-[#ff8cc4]">psst!</span>
+            {myNudges[0]?.sender?.display_name || "Someone"} nudged you{" "}
+            {formatRelative(myNudges[0]?.created_at ?? nowIso)}. Mark it done when you&apos;ve
+            finished.
+          </p>
+        )}
+        {(nudgeMessage || snoozeMessage) && (
+          <p
+            role="status"
+            className="rounded-2xl border border-accent/30 bg-accent/10 px-4 py-3 text-sm"
+          >
+            {nudgeMessage ?? snoozeMessage}
+          </p>
+        )}
+
+        {isPast ? (
+          <p className="text-sm text-zinc-400">
+            This event is over, so its updates have been removed.
+          </p>
+        ) : (
+          <EventUpdates
             groupId={event.group_id}
             eventId={event.id}
             meId={user.id}
-            rows={status.rows}
-            avatars={Object.fromEntries(
-              status.rows.map((r) => [r.userId, avatarFor(r.userId, avatarKeys.get(r.userId))]),
-            )}
-            doneCount={status.doneCount}
-            total={status.total}
-            canManage={canManage}
-            isPast={isPast}
+            myRole={role}
+            roles={roles}
+            avatars={(id) => avatarFor(id, avatarKeys.get(id))}
+            updates={updateViews}
+            message={updateMessage}
+            actions={{
+              postUpdate,
+              editUpdate,
+              deleteUpdate,
+              replyToUpdate,
+              editReply,
+              deleteReply,
+              reactToUpdate,
+              reactToReply,
+            }}
           />
-
-          <section className="glass flex flex-col gap-2.5 p-5" aria-labelledby="reminders-heading">
-            <h2 id="reminders-heading" className="text-lg font-bold">
-              Reminders
-            </h2>
-            {rules.length === 0 ? (
-              <p className="text-sm text-zinc-400">No reminders for this event.</p>
-            ) : (
-              <ul className="flex flex-col gap-1.5 text-sm">
-                {rules.map((r) => {
-                  const at = reminderTime(event.deadline_at, r.offset_minutes, now);
-                  return (
-                    <li
-                      key={r.offset_minutes}
-                      className={`flex flex-wrap justify-between gap-x-3 ${at.passed ? "text-zinc-500" : "text-zinc-300"}`}
-                    >
-                      <span>
-                        {formatOffset(r.offset_minutes)}
-                        {r.escalation_level > 0 && (
-                          <span className="ml-1.5 text-xs font-semibold text-spray">
-                            {r.escalation_level >= 2 ? "urgent" : "escalation"}
-                          </span>
-                        )}
-                      </span>
-                      <span className={at.passed ? undefined : "text-zinc-100"}>
-                        {at.passed ? "passed" : formatInZone(at.iso, timezone)}
-                      </span>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-            {escalates && (
-              <p className="text-xs text-zinc-400">
-                Escalation reminders only go to people who haven&apos;t marked it done.
-              </p>
-            )}
-          </section>
-
-          {canManage && (
-            <>
-              <details className="glass group p-5">
-                <summary className="flex cursor-pointer list-none items-center justify-between gap-3 font-bold [&::-webkit-details-marker]:hidden">
-                  Edit event
-                  <svg
-                    aria-hidden="true"
-                    width="16"
-                    height="16"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2.5"
-                    strokeLinecap="round"
-                    className="group-open:rotate-180"
-                  >
-                    <path d="M6 9l6 6 6-6" />
-                  </svg>
-                </summary>
-                <div className="mt-4">
-                  <EventForm
-                    action={updateEvent}
-                    groupId={event.group_id}
-                    eventId={event.id}
-                    timezone={timezone}
-                    defaults={{
-                      title: event.title,
-                      description: event.description,
-                      deadlineLocal: toLocalInputValue(event.deadline_at, timezone),
-                      offsets: chosenRules.map((r) => r.offset_minutes),
-                      category: event.category,
-                      escalate: escalates,
-                    }}
-                    submitLabel="Save changes"
-                  />
-                </div>
-              </details>
-              <form action={deleteEvent} className="self-center">
-                <input type="hidden" name="groupId" value={event.group_id} />
-                <input type="hidden" name="eventId" value={event.id} />
-                <ConfirmSubmitButton
-                  confirmMessage={`Delete "${event.title}"? This can't be undone.`}
-                >
-                  Delete event
-                </ConfirmSubmitButton>
-              </form>
-            </>
-          )}
-        </aside>
+        )}
       </div>
+
+      {canManage && (
+        <>
+          <Sheet id="edit-event" title="Edit event" wide>
+            <EventForm
+              action={updateEvent}
+              groupId={event.group_id}
+              eventId={event.id}
+              timezone={timezone}
+              defaults={{
+                title: event.title,
+                description: event.description,
+                deadlineLocal: toLocalInputValue(event.deadline_at, timezone),
+                offsets: chosenRules.map((r) => r.offset_minutes),
+                category: event.category,
+                escalate: escalates,
+              }}
+              submitLabel="Save changes"
+            />
+          </Sheet>
+          <Sheet id="delete-event" title={`Delete "${event.title}"?`}>
+            <form action={deleteEvent} className="flex flex-col gap-3">
+              <p className="text-zinc-400">
+                It disappears for everyone, with its reminders and updates. This can&apos;t be
+                undone.
+              </p>
+              <input type="hidden" name="groupId" value={event.group_id} />
+              <input type="hidden" name="eventId" value={event.id} />
+              <button
+                type="submit"
+                className="btn min-h-12 w-full border-transparent bg-[#ff5d5d] font-bold text-[#141418] hover:bg-[#ff7a7a]"
+              >
+                Delete event
+              </button>
+              <CloseSheetButton className="btn min-h-11 w-full">Cancel</CloseSheetButton>
+            </form>
+          </Sheet>
+        </>
+      )}
     </section>
   );
 }
