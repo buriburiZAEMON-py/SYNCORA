@@ -1,26 +1,30 @@
+import { Avatar } from "@/components/ui/avatar";
 import type { MemberStatus } from "@/lib/events/status";
+import type { AvatarKey } from "@/lib/profiles/avatars";
 import { formatRelative } from "@/lib/time/format";
 
-import { assignMember, markDone, sendNudge, undoDone, unassignMember } from "./actions";
+import { assignMember, sendNudge, unassignMember } from "./actions";
 
-const smallButton =
-  "rounded-md border border-zinc-300 px-2.5 py-1 text-xs hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-900";
+const smallButton = "btn min-h-9 px-3 text-xs";
 
 type Props = {
   groupId: string;
   eventId: string;
   meId: string;
   rows: MemberStatus[];
+  avatars: Record<string, AvatarKey>;
   doneCount: number;
   total: number;
   canManage: boolean;
   isPast: boolean;
 };
 
-/** 5.1 Done/Undo, 5.2 who has finished, 5.3 nudge, 5.4 assignments. */
+/**
+ * 5.2 who has finished, 5.3 nudge, 5.4 assignments (9B.4 look). Your own Mark as done button
+ * sits in the event card at the top. The bar animates to its new width when someone finishes.
+ */
 export function StatusPanel(props: Props) {
-  const { groupId, eventId, meId, rows, doneCount, total, canManage, isPast } = props;
-  const me = rows.find((r) => r.userId === meId);
+  const { groupId, eventId, meId, rows, avatars, doneCount, total, canManage, isPast } = props;
   const percent = total === 0 ? 0 : Math.round((doneCount / total) * 100);
   const hidden = (
     <>
@@ -30,80 +34,65 @@ export function StatusPanel(props: Props) {
   );
 
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="text-lg font-semibold">Who has finished</h2>
-        {me && (
-          <form action={me.done ? undoDone : markDone}>
-            {hidden}
-            <button
-              type="submit"
-              className={
-                me.done
-                  ? "rounded-md border border-zinc-300 px-4 py-2 text-sm dark:border-zinc-700"
-                  : "rounded-md bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800"
-              }
-            >
-              {me.done ? "Undo done" : "Mark as done"}
-            </button>
-          </form>
-        )}
+    <section className="glass flex flex-col gap-3.5 p-5" aria-labelledby="done-heading">
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 id="done-heading" className="text-lg font-bold">
+          Who&apos;s done
+        </h2>
+        <span className="font-bold tabular-nums">
+          {doneCount} of {total}
+        </span>
       </div>
-
-      <div>
-        <p className="text-sm font-medium">
-          {doneCount} of {total} done
-        </p>
+      <div
+        role="progressbar"
+        aria-valuemin={0}
+        aria-valuemax={total}
+        aria-valuenow={doneCount}
+        aria-label={`${doneCount} of ${total} members done`}
+        className="h-2.5 w-full overflow-hidden rounded-full bg-white/10"
+      >
         <div
-          role="progressbar"
-          aria-valuemin={0}
-          aria-valuemax={total}
-          aria-valuenow={doneCount}
-          aria-label={`${doneCount} of ${total} members done`}
-          className="mt-1 h-2 w-full overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800"
-        >
-          <div className="h-full bg-emerald-600" style={{ width: `${percent}%` }} />
-        </div>
+          className="h-full rounded-full bg-accent shadow-[0_0_16px_rgb(198_255_61/0.5)] transition-[width] duration-700 ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none"
+          style={{ width: `${percent}%` }}
+        />
       </div>
 
-      <ul className="flex flex-col divide-y divide-zinc-200 rounded-lg border border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
+      <ul className="flex flex-col divide-y divide-white/8">
         {rows.map((r) => (
-          <li key={r.userId} className="flex flex-col gap-2 p-3">
+          <li key={r.userId} className="flex flex-col gap-2 py-3 first:pt-1 last:pb-0">
             <div className="flex items-center gap-3">
-              <span
-                className={
-                  r.done
-                    ? "rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200"
-                    : "rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-900 dark:bg-amber-950 dark:text-amber-200"
-                }
-              >
-                {r.done ? "Done" : "Pending"}
-              </span>
+              <Avatar kind={avatars[r.userId] ?? "rocket"} size={34} />
               <div className="min-w-0 flex-1">
-                <p className="truncate font-medium">
+                <p className="truncate font-semibold">
                   {r.name}
-                  {r.userId === meId && <span className="text-zinc-500"> (you)</span>}
+                  {r.userId === meId && <span className="font-normal text-zinc-400"> (you)</span>}
                 </p>
-                <p className="text-xs text-zinc-500">
+                <p className="text-xs text-zinc-400">
                   {r.done && r.doneAt ? `Finished ${formatRelative(r.doneAt)}` : "Not done yet"}
                   {r.assigned && (
                     <>
                       {" · "}
-                      <span className="font-medium text-zinc-700 dark:text-zinc-300">
+                      <span className="font-medium text-zinc-200">
                         Assigned{r.note ? `: ${r.note}` : ""}
                       </span>
                     </>
                   )}
                 </p>
               </div>
-              {!r.done && !isPast && r.userId !== meId && (
+              {!r.done && !isPast && r.userId !== meId ? (
                 <form action={sendNudge}>
                   {hidden}
                   <input type="hidden" name="userId" value={r.userId} />
-                  <button type="submit" className={smallButton}>
+                  <button type="submit" className={`${smallButton} text-[#ffb8dc]`}>
                     Nudge
                   </button>
                 </form>
+              ) : (
+                <span
+                  className={`text-[13px] font-semibold ${r.done ? "text-accent" : "text-zinc-400"}`}
+                >
+                  {r.done ? "Done" : "Pending"}
+                </span>
               )}
             </div>
 
@@ -117,7 +106,7 @@ export function StatusPanel(props: Props) {
                   </button>
                 </form>
               ) : (
-                <form action={assignMember} className="flex justify-end gap-2">
+                <form action={assignMember} className="flex justify-end gap-2 pl-[2.875rem]">
                   {hidden}
                   <input type="hidden" name="userId" value={r.userId} />
                   <input
@@ -125,7 +114,7 @@ export function StatusPanel(props: Props) {
                     maxLength={200}
                     placeholder="Task (optional)"
                     aria-label={`Task for ${r.name}`}
-                    className="min-w-0 flex-1 rounded-md border border-zinc-300 bg-white px-2 py-1 text-xs sm:max-w-56 dark:border-zinc-700 dark:bg-zinc-950"
+                    className="field min-h-9 min-w-0 flex-1 text-xs"
                   />
                   <button type="submit" className={smallButton}>
                     Assign
@@ -135,6 +124,6 @@ export function StatusPanel(props: Props) {
           </li>
         ))}
       </ul>
-    </div>
+    </section>
   );
 }

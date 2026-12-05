@@ -126,6 +126,15 @@ body {
   }
 }
 
+@keyframes tick-pop {
+  from {
+    transform: scale(0.3);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .btn {
     transition: none;

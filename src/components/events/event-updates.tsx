@@ -1,5 +1,7 @@
 import { MessageMenu } from "@/components/events/message-menu";
+import { Avatar } from "@/components/ui/avatar";
 import type { GroupRole } from "@/lib/groups/permissions";
+import type { AvatarKey } from "@/lib/profiles/avatars";
 import { formatRelative } from "@/lib/time/format";
 import { canDeleteMessage, canPostUpdate } from "@/lib/updates/permissions";
 import {
@@ -42,7 +44,7 @@ export function LinkifiedText({ text }: { text: string }) {
             href={part.href}
             target="_blank"
             rel="noopener noreferrer nofollow"
-            className="break-all text-sky-700 underline dark:text-sky-400"
+            className="break-all text-accent underline decoration-accent/40 underline-offset-2 hover:decoration-accent"
           >
             {part.value}
           </a>
@@ -56,19 +58,25 @@ export function LinkifiedText({ text }: { text: string }) {
 
 function MessageHeader({
   name,
+  avatar,
+  size,
   createdAt,
   edited,
 }: {
   name: string;
+  avatar: AvatarKey;
+  size: number;
   createdAt: string;
   edited: boolean;
 }) {
   return (
-    <p className="text-xs text-zinc-500">
-      <span className="font-medium text-zinc-700 dark:text-zinc-300">{name}</span> ·{" "}
-      {formatRelative(createdAt)}
-      {edited && " · edited"}
-    </p>
+    <div className="flex items-center gap-2.5">
+      <Avatar kind={avatar} size={size} />
+      <p className="text-xs text-zinc-400">
+        <span className="text-sm font-bold text-white">{name}</span> · {formatRelative(createdAt)}
+        {edited && " · edited"}
+      </p>
+    </div>
   );
 }
 
@@ -81,8 +89,7 @@ function Hidden({ groupId, eventId }: { groupId: string; eventId: string }) {
   );
 }
 
-const smallButton =
-  "rounded-md border border-zinc-300 px-2 py-0.5 text-xs hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-900";
+const smallButton = "btn min-h-10 rounded-xl px-3.5";
 
 export function EventUpdates({
   groupId,
@@ -90,6 +97,7 @@ export function EventUpdates({
   meId,
   myRole,
   roles,
+  avatars,
   updates,
   message,
   actions,
@@ -100,6 +108,8 @@ export function EventUpdates({
   myRole: GroupRole;
   /** Current roles of group members (people who left have none). */
   roles: Record<string, GroupRole>;
+  /** Avatar per author (people who left get a stable one from their id). */
+  avatars: (userId: string) => AvatarKey;
   updates: EventUpdateView[];
   message: string | null;
   actions: {
@@ -120,28 +130,31 @@ export function EventUpdates({
     <section
       id="updates"
       aria-labelledby="updates-heading"
-      className="flex scroll-mt-4 flex-col gap-3 rounded-lg border border-zinc-200 p-4 dark:border-zinc-800"
+      className="flex scroll-mt-24 flex-col gap-3.5"
     >
       <div>
-        <h2 id="updates-heading" className="text-lg font-semibold">
+        <h2 id="updates-heading" className="text-2xl font-bold">
           Updates
         </h2>
-        <p className="text-xs text-zinc-500">
+        <p className="mt-1 text-xs text-zinc-400">
           News about this deadline from the group owner and admins. Removed once the deadline
           passes. Right-click or long-press a message to edit, delete or react to a reply.
         </p>
       </div>
 
       {message && (
-        <p role="status" className="rounded-md bg-zinc-100 p-2 text-sm dark:bg-zinc-900">
+        <p role="status" className="glass rounded-2xl! px-4 py-2.5 text-sm">
           {message}
         </p>
       )}
 
       {canPostUpdate(myRole) && (
-        <form action={actions.postUpdate} className="flex flex-col gap-2">
+        <form
+          action={actions.postUpdate}
+          className="glass flex flex-col gap-2.5 rounded-[1.25rem]! p-4"
+        >
           <Hidden groupId={groupId} eventId={eventId} />
-          <label htmlFor="new-update" className="text-sm font-medium">
+          <label htmlFor="new-update" className="text-sm text-zinc-300">
             Post an update
           </label>
           <textarea
@@ -151,15 +164,15 @@ export function EventUpdates({
             maxLength={UPDATE_MAX}
             rows={3}
             placeholder="e.g. Deadline extended to Sunday, or a registration link"
-            className="rounded-md border border-zinc-300 bg-transparent p-2 text-sm dark:border-zinc-700"
+            className="field resize-none py-2.5 text-sm"
           />
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs text-zinc-500">
+            <span className="text-xs text-zinc-400">
               Text and links only, up to {UPDATE_MAX} characters. Everyone is notified.
             </span>
             <button
               type="submit"
-              className="rounded-md bg-zinc-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-zinc-700 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-300"
+              className="btn shrink-0 border-white bg-white text-[#141418] hover:bg-zinc-200"
             >
               Post update
             </button>
@@ -168,7 +181,7 @@ export function EventUpdates({
       )}
 
       {updates.length === 0 ? (
-        <p className="text-sm text-zinc-500">No updates yet.</p>
+        <p className="text-sm text-zinc-400">No updates yet.</p>
       ) : (
         <ol className="flex flex-col gap-4">
           {updates.map((u) => {
@@ -181,7 +194,7 @@ export function EventUpdates({
               <li
                 key={u.id}
                 id={`update-${u.id}`}
-                className="flex scroll-mt-4 flex-col gap-2 rounded-md bg-zinc-50 p-3 dark:bg-zinc-900"
+                className="glass flex scroll-mt-24 flex-col gap-3 rounded-[1.25rem]! px-5 py-4"
               >
                 <MessageMenu
                   label={`Update by ${u.authorName}`}
@@ -205,8 +218,14 @@ export function EventUpdates({
                       : undefined
                   }
                 >
-                  <MessageHeader name={u.authorName} createdAt={u.createdAt} edited={u.edited} />
-                  <p className="text-sm break-words whitespace-pre-wrap">
+                  <MessageHeader
+                    name={u.authorName}
+                    avatar={avatars(u.authorId)}
+                    size={34}
+                    createdAt={u.createdAt}
+                    edited={u.edited}
+                  />
+                  <p className="mt-1 text-[15px] leading-relaxed break-words whitespace-pre-wrap">
                     <LinkifiedText text={u.body} />
                   </p>
                 </MessageMenu>
@@ -225,14 +244,16 @@ export function EventUpdates({
                         value={isMine ? "" : r.key}
                         aria-pressed={isMine}
                         aria-label={`${r.label}${count ? ` (${count})` : ""}${isMine ? ", your reaction: tap to remove" : ""}`}
-                        className={`rounded-full border px-2 py-0.5 text-sm ${
+                        className={`inline-flex min-h-9 items-center rounded-full border px-2.5 text-sm transition-colors ${
                           isMine
-                            ? "border-sky-500 bg-sky-100 dark:bg-sky-950"
-                            : "border-zinc-200 hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
+                            ? "border-accent/60 bg-accent/15"
+                            : "border-white/15 hover:bg-white/8"
                         }`}
                       >
                         <span aria-hidden>{r.emoji}</span>
-                        {count > 0 && <span className="ml-1 text-xs tabular-nums">{count}</span>}
+                        {count > 0 && (
+                          <span className="ml-1 text-xs text-zinc-300 tabular-nums">{count}</span>
+                        )}
                       </button>
                     );
                   })}
@@ -241,7 +262,7 @@ export function EventUpdates({
                 {u.replies.length > 0 && (
                   <ul
                     aria-label="Replies"
-                    className="ml-3 flex flex-col gap-2 border-l-2 border-zinc-200 pl-3 dark:border-zinc-700"
+                    className="ml-2 flex flex-col gap-3 border-l-2 border-white/12 pl-4"
                   >
                     {u.replies.map((r) => {
                       const replyCounts = new Map<string, number>();
@@ -273,6 +294,8 @@ export function EventUpdates({
                           >
                             <MessageHeader
                               name={r.authorName}
+                              avatar={avatars(r.authorId)}
+                              size={26}
                               createdAt={r.createdAt}
                               edited={r.edited}
                             />
@@ -286,10 +309,10 @@ export function EventUpdates({
                                 <span
                                   key={x.key}
                                   aria-label={`${x.label} ${replyCounts.get(x.key)}${myReplyReaction === x.key ? " (including you)" : ""}`}
-                                  className={`rounded-full border px-1.5 text-xs ${
+                                  className={`rounded-full border px-2 py-0.5 text-xs ${
                                     myReplyReaction === x.key
-                                      ? "border-sky-500 bg-sky-100 dark:bg-sky-950"
-                                      : "border-zinc-200 dark:border-zinc-700"
+                                      ? "border-accent/60 bg-accent/15"
+                                      : "border-white/15"
                                   }`}
                                 >
                                   <span aria-hidden>{x.emoji}</span>{" "}
@@ -305,7 +328,7 @@ export function EventUpdates({
                 )}
 
                 {full ? (
-                  <p className="text-xs text-zinc-500">
+                  <p className="text-xs text-zinc-400">
                     Replies are closed ({REPLIES_PER_UPDATE} of {REPLIES_PER_UPDATE}).
                   </p>
                 ) : (
@@ -321,7 +344,7 @@ export function EventUpdates({
                       required
                       maxLength={REPLY_MAX}
                       placeholder={`Reply (${u.replies.length}/${REPLIES_PER_UPDATE})`}
-                      className="min-w-0 flex-1 rounded-md border border-zinc-300 bg-transparent px-2 py-1 text-sm dark:border-zinc-700"
+                      className="field min-h-10 min-w-0 flex-1 rounded-xl text-sm"
                     />
                     <button type="submit" className={smallButton}>
                       Reply

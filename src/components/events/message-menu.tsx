@@ -115,7 +115,7 @@ export function MessageMenu({
             maxLength={edit.maxLength}
             rows={3}
             defaultValue={edit.body}
-            className="rounded-md border border-zinc-300 bg-transparent p-2 text-sm dark:border-zinc-700"
+            className="field py-2 text-sm"
           />
         ) : (
           <input
@@ -125,20 +125,17 @@ export function MessageMenu({
             autoFocus
             maxLength={edit.maxLength}
             defaultValue={edit.body}
-            className="rounded-md border border-zinc-300 bg-transparent px-2 py-1 text-sm dark:border-zinc-700"
+            className="field text-sm"
           />
         )}
         <div className="flex gap-2">
-          <button
-            type="submit"
-            className="rounded-md bg-zinc-900 px-3 py-1 text-xs font-medium text-white dark:bg-zinc-100 dark:text-zinc-900"
-          >
+          <button type="submit" className="btn btn-primary min-h-9 px-3.5 text-xs">
             Save
           </button>
           <button
             type="button"
             onClick={() => setEditing(false)}
-            className="rounded-md border border-zinc-300 px-3 py-1 text-xs dark:border-zinc-700"
+            className="btn min-h-9 px-3.5 text-xs"
           >
             Cancel
           </button>
@@ -148,7 +145,7 @@ export function MessageMenu({
   }
 
   const itemClass =
-    "block w-full rounded px-3 py-1.5 text-left text-sm hover:bg-zinc-100 focus:bg-zinc-100 focus:outline-none dark:hover:bg-zinc-800 dark:focus:bg-zinc-800";
+    "block min-h-10 w-full rounded-xl px-3 text-left text-sm hover:bg-white/10 focus:bg-white/10 focus:outline-none";
 
   return (
     <div
@@ -162,7 +159,7 @@ export function MessageMenu({
       aria-haspopup={hasOptions ? "menu" : undefined}
       className={
         hasOptions
-          ? "rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500 [-webkit-touch-callout:none]"
+          ? "rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent [-webkit-touch-callout:none]"
           : undefined
       }
       onContextMenu={(e) => {
@@ -187,12 +184,12 @@ export function MessageMenu({
           aria-label={`Options for ${label.toLowerCase()}`}
           onKeyDown={onMenuKeyDown}
           style={{ position: "fixed", left: menu.x, top: menu.y }}
-          className="z-50 min-w-40 rounded-lg border border-zinc-200 bg-white p-1 shadow-lg dark:border-zinc-700 dark:bg-zinc-900"
+          className="z-50 min-w-52 rounded-2xl border border-white/20 bg-[#1c1c22]/95 p-2 shadow-[inset_0_1px_0_rgb(255_255_255/0.15),0_20px_50px_rgb(0_0_0/0.55)] backdrop-blur-xl"
         >
           {react && (
             <form
               action={react.action}
-              className="flex gap-0.5 border-b border-zinc-200 p-1 dark:border-zinc-700"
+              className="mb-1.5 flex justify-between gap-0.5 border-b border-white/10 px-1 pb-2"
             >
               {fields}
               {REACTIONS.map((r) => {
@@ -206,10 +203,8 @@ export function MessageMenu({
                     role="menuitemradio"
                     aria-checked={isMine}
                     aria-label={isMine ? `${r.label} (yours: remove)` : r.label}
-                    className={`rounded-full px-1.5 py-0.5 text-lg focus:outline-2 focus:outline-sky-500 ${
-                      isMine
-                        ? "bg-sky-100 dark:bg-sky-950"
-                        : "hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                    className={`flex size-9 items-center justify-center rounded-lg text-lg focus:outline-2 focus:outline-accent ${
+                      isMine ? "bg-accent/20" : "hover:bg-white/10"
                     }`}
                   >
                     <span aria-hidden>{r.emoji}</span>
@@ -239,11 +234,7 @@ export function MessageMenu({
               }}
             >
               {fields}
-              <button
-                type="submit"
-                role="menuitem"
-                className={`${itemClass} text-red-700 dark:text-red-400`}
-              >
+              <button type="submit" role="menuitem" className={`${itemClass} text-[#ff9a9a]`}>
                 Delete
               </button>
             </form>
