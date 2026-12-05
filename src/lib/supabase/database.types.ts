@@ -135,6 +135,114 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"event_update_reactions": {
+                  Row: {
+                    "created_at": string,"event_id": string,"group_id": string,"reaction": string,"update_id": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"event_id": string,"group_id": string,"reaction": string,"update_id": string,"user_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"event_id"?: string,"group_id"?: string,"reaction"?: string,"update_id"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "event_update_reactions_event_id_fkey"
+      columns: ["event_id"]
+isOneToOne: false
+      referencedRelation: "events"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "event_update_reactions_group_id_fkey"
+      columns: ["group_id"]
+isOneToOne: false
+      referencedRelation: "groups"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "event_update_reactions_update_id_fkey"
+      columns: ["update_id"]
+isOneToOne: false
+      referencedRelation: "event_updates"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "event_update_reactions_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"event_update_replies": {
+                  Row: {
+                    "author_id": string,"body": string,"created_at": string,"edited_at": string | null,"event_id": string,"group_id": string,"id": string,"update_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "author_id": string,"body": string,"created_at"?: string,"edited_at"?: string | null,"event_id": string,"group_id": string,"id"?: string,"update_id": string
+                  }
+                  Update: {
+                    "author_id"?: string,"body"?: string,"created_at"?: string,"edited_at"?: string | null,"event_id"?: string,"group_id"?: string,"id"?: string,"update_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "event_update_replies_author_id_fkey"
+      columns: ["author_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "event_update_replies_event_id_fkey"
+      columns: ["event_id"]
+isOneToOne: false
+      referencedRelation: "events"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "event_update_replies_group_id_fkey"
+      columns: ["group_id"]
+isOneToOne: false
+      referencedRelation: "groups"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "event_update_replies_update_id_fkey"
+      columns: ["update_id"]
+isOneToOne: false
+      referencedRelation: "event_updates"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"event_updates": {
+                  Row: {
+                    "author_id": string,"body": string,"created_at": string,"edited_at": string | null,"event_id": string,"group_id": string,"id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "author_id": string,"body": string,"created_at"?: string,"edited_at"?: string | null,"event_id": string,"group_id": string,"id"?: string
+                  }
+                  Update: {
+                    "author_id"?: string,"body"?: string,"created_at"?: string,"edited_at"?: string | null,"event_id"?: string,"group_id"?: string,"id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "event_updates_author_id_fkey"
+      columns: ["author_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "event_updates_event_id_fkey"
+      columns: ["event_id"]
+isOneToOne: false
+      referencedRelation: "events"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "event_updates_group_id_fkey"
+      columns: ["group_id"]
+isOneToOne: false
+      referencedRelation: "groups"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"events": {
                   Row: {
                     "category": string | null,"created_at": string,"created_by": string | null,"deadline_at": string,"description": string,"group_id": string,"ics_sequence": number,"id": string,"title": string,"updated_at": string
@@ -275,14 +383,14 @@ isOneToOne: false
                   ]
                 },"notifications": {
                   Row: {
-                    "body": string,"created_at": string,"event_id": string | null,"id": string,"kind": string,"link": string | null,"push_attempts": number,"push_status": string | null,"read_at": string | null,"reminder_id": string | null,"title": string,"user_id": string
+                    "body": string,"created_at": string,"event_id": string | null,"id": string,"kind": string,"link": string | null,"push_attempts": number,"push_status": string | null,"read_at": string | null,"reminder_id": string | null,"title": string,"update_id": string | null,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "body"?: string,"created_at"?: string,"event_id"?: string | null,"id"?: string,"kind": string,"link"?: string | null,"push_attempts"?: number,"push_status"?: string | null,"read_at"?: string | null,"reminder_id"?: string | null,"title": string,"user_id": string
+                    "body"?: string,"created_at"?: string,"event_id"?: string | null,"id"?: string,"kind": string,"link"?: string | null,"push_attempts"?: number,"push_status"?: string | null,"read_at"?: string | null,"reminder_id"?: string | null,"title": string,"update_id"?: string | null,"user_id": string
                   }
                   Update: {
-                    "body"?: string,"created_at"?: string,"event_id"?: string | null,"id"?: string,"kind"?: string,"link"?: string | null,"push_attempts"?: number,"push_status"?: string | null,"read_at"?: string | null,"reminder_id"?: string | null,"title"?: string,"user_id"?: string
+                    "body"?: string,"created_at"?: string,"event_id"?: string | null,"id"?: string,"kind"?: string,"link"?: string | null,"push_attempts"?: number,"push_status"?: string | null,"read_at"?: string | null,"reminder_id"?: string | null,"title"?: string,"update_id"?: string | null,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -296,6 +404,12 @@ isOneToOne: false
       columns: ["reminder_id"]
 isOneToOne: true
       referencedRelation: "reminders"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "notifications_update_id_fkey"
+      columns: ["update_id"]
+isOneToOne: false
+      referencedRelation: "event_updates"
       referencedColumns: ["id"]
     },{
       foreignKeyName: "notifications_user_id_fkey"
@@ -454,6 +568,9 @@ isOneToOne: false
               "deadline_at": string,"description": string,"done": boolean,"event_id": string,"group_id": string,"group_name": string,"ics_sequence": number,"offsets": (number)[],"title": string,"updated_at": string
             }[]
                            },
+"can_delete_event_message":
+{ Args: { "p_author_id": string,"p_group_id": string }; Returns: boolean
+                           },
 "can_manage_event":
 { Args: { "p_event_id": string }; Returns: boolean
                            },
@@ -482,6 +599,12 @@ isOneToOne: false
 { Args: { "p_expires_in_hours": number,"p_group_id": string,"p_max_uses"?: number,"p_token_hash": string }; Returns: {
               "invite_id": string,"status": string
             }[]
+                           },
+"delete_event_update":
+{ Args: { "p_update_id": string }; Returns: string
+                           },
+"delete_event_update_reply":
+{ Args: { "p_reply_id": string }; Returns: string
                            },
 "deliver_digest":
 { Args: { "p_local_date": string,"p_user_id": string }; Returns: {
@@ -513,6 +636,12 @@ isOneToOne: false
               "event_id": string,"rule_id": string,"send_at": string
             }[]
                            },
+"edit_event_update":
+{ Args: { "p_body": string,"p_update_id": string }; Returns: string
+                           },
+"edit_event_update_reply":
+{ Args: { "p_body": string,"p_reply_id": string }; Returns: string
+                           },
 "escalation_note":
 { Args: { "p_level": number }; Returns: string
                            },
@@ -524,8 +653,16 @@ isOneToOne: false
 "event_group_id":
 { Args: { "p_event_id": string }; Returns: string
                            },
+"event_is_open":
+{ Args: { "p_event_id": string }; Returns: boolean
+                           },
 "fail_reminder_slot":
 { Args: { "p_error": string,"p_rule_id": string,"p_send_at": string }; Returns: number
+                           },
+"fan_out_event_update":
+{ Args: { "p_update_id": string }; Returns: {
+              "notification_id": string
+            }[]
                            },
 "get_invite_preview":
 { Args: { "p_token_hash": string }; Returns: {
@@ -574,6 +711,14 @@ isOneToOne: false
               "status": string,"user_id": string
             }[]
                            },
+"post_event_update":
+{ Args: { "p_body": string,"p_event_id": string }; Returns: {
+              "status": string,"update_id": string
+            }[]
+                           },
+"purge_ended_event_updates":
+{ Args: Record<PropertyKey, never>; Returns: number
+                           },
 "rate_limit_check":
 { Args: { "p_key": string,"p_limit": number,"p_window_seconds": number }; Returns: boolean
                            },
@@ -586,6 +731,11 @@ isOneToOne: false
 "reminder_offset_label":
 { Args: { "p_minutes": number }; Returns: string
                            },
+"reply_to_event_update":
+{ Args: { "p_body": string,"p_update_id": string }; Returns: {
+              "reply_id": string,"status": string
+            }[]
+                           },
 "revoke_calendar_feed":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
@@ -594,6 +744,9 @@ isOneToOne: false
                            },
 "send_nudge":
 { Args: { "p_event_id": string,"p_to_user": string }; Returns: string
+                           },
+"set_event_update_reaction":
+{ Args: { "p_reaction": string,"p_update_id": string }; Returns: string
                            },
 "set_member_role":
 { Args: { "p_group_id": string,"p_role": Database["public"]['Enums']["membership_role"],"p_user_id": string }; Returns: string
