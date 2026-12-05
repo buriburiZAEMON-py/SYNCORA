@@ -17,8 +17,7 @@ const useOrigin = () =>
     () => "",
   );
 
-const selectClass =
-  "rounded-md border border-zinc-300 bg-white px-2 py-1.5 dark:border-zinc-700 dark:bg-zinc-950";
+const selectClass = "field";
 
 /** 3.3 Make an invite link. The full link is shown once; after that only its status is visible. */
 export function CreateInviteForm({ groupId }: { groupId: string }) {
@@ -35,10 +34,10 @@ export function CreateInviteForm({ groupId }: { groupId: string }) {
       <form
         action={formAction}
         onSubmit={() => setCopied(false)}
-        className="flex flex-wrap items-end gap-3"
+        className="flex flex-wrap items-end gap-2.5"
       >
         <input type="hidden" name="groupId" value={groupId} />
-        <label className="flex flex-col gap-1 text-sm">
+        <label className="flex flex-1 flex-col gap-1.5 text-sm text-zinc-300">
           Expires after
           <select name="expiresInHours" defaultValue="168" className={selectClass}>
             {INVITE_EXPIRY_OPTIONS.map((o) => (
@@ -48,7 +47,7 @@ export function CreateInviteForm({ groupId }: { groupId: string }) {
             ))}
           </select>
         </label>
-        <label className="flex flex-col gap-1 text-sm">
+        <label className="flex flex-1 flex-col gap-1.5 text-sm text-zinc-300">
           Max uses
           <select name="maxUses" defaultValue="" className={selectClass}>
             <option value="">No limit</option>
@@ -59,23 +58,19 @@ export function CreateInviteForm({ groupId }: { groupId: string }) {
             ))}
           </select>
         </label>
-        <button
-          type="submit"
-          disabled={pending}
-          className="rounded-md bg-zinc-900 px-4 py-2 font-medium text-white disabled:opacity-60 dark:bg-zinc-100 dark:text-zinc-900"
-        >
+        <button type="submit" disabled={pending} className="btn btn-primary w-full">
           {pending ? "Creating…" : "Create invite link"}
         </button>
       </form>
 
       {state && !state.ok && (
-        <p role="alert" className="text-sm text-red-700 dark:text-red-400">
+        <p role="alert" className="text-sm text-[#ff9a9a]">
           {state.message}
         </p>
       )}
 
       {link && (
-        <div className="flex flex-col gap-2 rounded-md border border-emerald-300 bg-emerald-50 p-3 dark:border-emerald-800 dark:bg-emerald-950">
+        <div className="flex flex-col gap-2 rounded-2xl border border-accent/40 bg-accent/10 p-3">
           <p className="text-sm font-medium">Copy this link now. It won&apos;t be shown again.</p>
           <div className="flex gap-2">
             <input
@@ -83,14 +78,14 @@ export function CreateInviteForm({ groupId }: { groupId: string }) {
               value={link}
               aria-label="Invite link"
               onFocus={(e) => e.currentTarget.select()}
-              className="min-w-0 flex-1 rounded-md border border-zinc-300 bg-white px-2 py-1 font-mono text-xs dark:border-zinc-700 dark:bg-zinc-950"
+              className="field min-w-0 flex-1 font-mono text-xs"
             />
             <button
               type="button"
               onClick={() => {
                 void navigator.clipboard.writeText(link).then(() => setCopied(true));
               }}
-              className="rounded-md border border-zinc-300 px-3 py-1 text-sm dark:border-zinc-700"
+              className="btn"
             >
               {copied ? "Copied" : "Copy"}
             </button>

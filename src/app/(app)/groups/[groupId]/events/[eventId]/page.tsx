@@ -160,7 +160,7 @@ export default async function EventPage({
   }));
 
   return (
-    <section className="flex flex-col gap-6">
+    <section className="mx-auto flex w-full max-w-3xl flex-col gap-6">
       <LiveGroupRefresh groupId={event.group_id} />
       <div>
         <Link href={`/groups/${event.group_id}`} className="text-sm text-zinc-500 hover:underline">

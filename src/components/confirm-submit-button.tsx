@@ -21,8 +21,7 @@ export function ConfirmSubmitButton({
         if (!window.confirm(confirmMessage)) e.preventDefault();
       }}
       className={
-        className ??
-        "rounded-md border border-red-300 px-3 py-1 text-sm text-red-700 hover:bg-red-50 disabled:opacity-60 dark:border-red-800 dark:text-red-400 dark:hover:bg-red-950"
+        className ?? "btn min-h-10 border-[#ff9a9a]/35 px-3.5 text-[#ff9a9a] hover:bg-[#ff4f4f]/10"
       }
     >
       {pending ? "Working…" : children}
