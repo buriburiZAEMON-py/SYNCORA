@@ -124,7 +124,10 @@ export default async function GroupPage({ params, searchParams }: PageProps<"/gr
     <section className="flex flex-col gap-6">
       <LiveGroupRefresh groupId={group.id} />
       <div className="flex flex-col gap-3">
-        <Link href="/groups" className="self-start text-sm text-zinc-400 hover:text-white">
+        <Link
+          href="/groups"
+          className="-my-2.5 inline-flex min-h-10 items-center self-start text-sm text-zinc-400 hover:text-white"
+        >
           ← All groups
         </Link>
         <div className="flex flex-wrap items-end justify-between gap-4">
@@ -196,7 +199,7 @@ export default async function GroupPage({ params, searchParams }: PageProps<"/gr
                 stroke="currentColor"
                 strokeWidth="2.5"
                 strokeLinecap="round"
-                className="transition-transform group-open:rotate-45"
+                className="group-open:rotate-45"
               >
                 <path d="M12 5v14M5 12h14" />
               </svg>
@@ -318,7 +321,11 @@ export default async function GroupPage({ params, searchParams }: PageProps<"/gr
                             <span className="font-normal text-zinc-400">
                               {" · "}
                               {inv.uses}
-                              {inv.max_uses === null ? " uses" : ` of ${inv.max_uses} uses`}
+                              {inv.max_uses === null
+                                ? inv.uses === 1
+                                  ? " use"
+                                  : " uses"
+                                : ` of ${inv.max_uses} uses`}
                             </span>
                           </p>
                           <p className="text-xs text-zinc-400">

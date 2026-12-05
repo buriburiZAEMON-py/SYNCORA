@@ -66,15 +66,10 @@ body {
     font-size: 0.875rem;
     font-weight: 600;
     color: #f2f2f5;
-    transition:
-      background-color 0.2s ease,
-      transform 0.12s ease;
+    transition: background-color 0.2s ease;
   }
   .btn:hover {
     background-color: rgb(255 255 255 / 0.08);
-  }
-  .btn:active {
-    transform: scale(0.97);
   }
   .btn:disabled {
     cursor: not-allowed;
@@ -138,8 +133,5 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .btn {
     transition: none;
-  }
-  .btn:active {
-    transform: none;
   }
 }

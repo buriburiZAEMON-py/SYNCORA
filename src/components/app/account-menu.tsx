@@ -88,7 +88,7 @@ export function AccountMenu({
           stroke="currentColor"
           strokeWidth="2.5"
           strokeLinecap="round"
-          className={`transition-transform ${open ? "rotate-180" : ""}`}
+          className={`${open ? "rotate-180" : ""}`}
         >
           <path d="M6 9l6 6 6-6" />
         </svg>

@@ -177,7 +177,7 @@ export default async function EventPage({
       <LiveGroupRefresh groupId={event.group_id} />
       <Link
         href={`/groups/${event.group_id}`}
-        className="self-start text-sm text-zinc-400 hover:text-white"
+        className="-my-2.5 inline-flex min-h-10 items-center self-start text-sm text-zinc-400 hover:text-white"
       >
         ← {event.groups?.name ?? "Group"}
       </Link>
@@ -387,7 +387,7 @@ export default async function EventPage({
                     stroke="currentColor"
                     strokeWidth="2.5"
                     strokeLinecap="round"
-                    className="transition-transform group-open:rotate-180"
+                    className="group-open:rotate-180"
                   >
                     <path d="M6 9l6 6 6-6" />
                   </svg>
