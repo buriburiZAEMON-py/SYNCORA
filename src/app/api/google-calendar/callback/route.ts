@@ -20,14 +20,14 @@ export async function GET(request: NextRequest) {
   const url = new URL(request.url);
   const origin = url.origin;
   const done = (result: string) => {
-    const response = NextResponse.redirect(new URL(`/settings?calendar=${result}`, origin));
+    const response = NextResponse.redirect(new URL(`/profile?calendar=${result}`, origin));
     response.headers.set("Cache-Control", "no-store");
     response.cookies.set(FLOW_COOKIE, "", { path: FLOW_COOKIE_PATH, maxAge: 0 });
     return response;
   };
 
   const { user } = await getCurrentUser();
-  if (!user) return NextResponse.redirect(new URL("/login?next=/settings", origin));
+  if (!user) return NextResponse.redirect(new URL("/login?next=/profile", origin));
   if (!isGoogleCalendarConfigured()) return done("unavailable");
 
   const flow = decodeFlow(request.cookies.get(FLOW_COOKIE)?.value);

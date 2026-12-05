@@ -491,14 +491,14 @@ isOneToOne: false
                   ]
                 },"profiles": {
                   Row: {
-                    "avatar_url": string | null,"created_at": string,"digest_day": number,"digest_enabled": boolean,"digest_hour": number,"display_name": string,"email": string | null,"id": string,"timezone": string,"updated_at": string
+                    "avatar_key": string | null,"avatar_url": string | null,"created_at": string,"digest_day": number,"digest_enabled": boolean,"digest_hour": number,"display_name": string,"email": string | null,"id": string,"timezone": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "avatar_url"?: string | null,"created_at"?: string,"digest_day"?: number,"digest_enabled"?: boolean,"digest_hour"?: number,"display_name"?: string,"email"?: string | null,"id": string,"timezone"?: string,"updated_at"?: string
+                    "avatar_key"?: string | null,"avatar_url"?: string | null,"created_at"?: string,"digest_day"?: number,"digest_enabled"?: boolean,"digest_hour"?: number,"display_name"?: string,"email"?: string | null,"id": string,"timezone"?: string,"updated_at"?: string
                   }
                   Update: {
-                    "avatar_url"?: string | null,"created_at"?: string,"digest_day"?: number,"digest_enabled"?: boolean,"digest_hour"?: number,"display_name"?: string,"email"?: string | null,"id"?: string,"timezone"?: string,"updated_at"?: string
+                    "avatar_key"?: string | null,"avatar_url"?: string | null,"created_at"?: string,"digest_day"?: number,"digest_enabled"?: boolean,"digest_hour"?: number,"display_name"?: string,"email"?: string | null,"id"?: string,"timezone"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     

@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { useRef, type ReactNode } from "react";
 
 import { forgetThisDevice } from "@/lib/pwa/push-client";
 
@@ -9,7 +9,17 @@ import { forgetThisDevice } from "@/lib/pwa/push-client";
  * person on a shared computer doesn't get your reminders. Without JavaScript the form still
  * logs out normally.
  */
-export function LogoutButton({ action }: { action: () => Promise<void> }) {
+export function LogoutButton({
+  action,
+  className,
+  role,
+  children = "Log out",
+}: {
+  action: () => Promise<void>;
+  className?: string;
+  role?: "menuitem";
+  children?: ReactNode;
+}) {
   const form = useRef<HTMLFormElement>(null);
   const cleaned = useRef(false);
 
@@ -24,11 +34,8 @@ export function LogoutButton({ action }: { action: () => Promise<void> }) {
         void forgetThisDevice().finally(() => form.current?.requestSubmit());
       }}
     >
-      <button
-        type="submit"
-        className="rounded-md px-3 py-1.5 text-sm text-zinc-700 hover:bg-zinc-100 focus-visible:outline-2 dark:text-zinc-300 dark:hover:bg-zinc-900"
-      >
-        Log out
+      <button type="submit" className={className} role={role}>
+        {children}
       </button>
     </form>
   );

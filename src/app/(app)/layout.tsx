@@ -1,14 +1,20 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
-import { LogoutButton } from "@/components/pwa/logout-button";
+import { AccountMenu } from "@/components/app/account-menu";
+import { AppPortal } from "@/components/app/app-portal";
+import { MainNav } from "@/components/app/main-nav";
+import { SprayMark } from "@/components/app/spray-mark";
+import { avatarFor } from "@/lib/profiles/avatars";
 import { createClient } from "@/lib/supabase/server";
 
 import { signOut } from "./actions";
 
 /**
- * Shell for every signed-in screen. Checks the user on the server even though the proxy
- * already did: two gates, so one bug can't expose a page.
+ * Shell for every signed-in screen (9B.2 look A): glossy header with Groups, Reminders and
+ * the avatar menu, the night background with its two soft glows, and the C portal on app
+ * start. Checks the user on the server even though the proxy already did: two gates, so one
+ * bug can't expose a page.
  */
 export default async function AppLayout({ children }: LayoutProps<"/">) {
   const supabase = await createClient();
@@ -17,42 +23,52 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
-  // Unread in-app reminders for the header badge (RLS: only your own).
-  const { count: unread } = await supabase
-    .from("notifications")
-    .select("id", { count: "exact", head: true })
-    .eq("user_id", user.id)
-    .is("read_at", null);
+  // Unread in-app reminders for the header badge, and your name + avatar (RLS: your own).
+  const [{ count: unread }, { data: profile }] = await Promise.all([
+    supabase
+      .from("notifications")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", user.id)
+      .is("read_at", null),
+    supabase.from("profiles").select("display_name, avatar_key").eq("id", user.id).maybeSingle(),
+  ]);
+
+  const name = profile?.display_name.trim() || "You";
 
   return (
-    <div className="flex min-h-full flex-1 flex-col">
-      <header className="flex items-center justify-between border-b border-zinc-200 px-4 py-3 dark:border-zinc-800">
-        <Link href="/groups" className="font-bold tracking-widest">
-          SYNCORA
-        </Link>
-        <nav className="flex items-center gap-1">
+    <div className="relative isolate flex min-h-dvh flex-1 flex-col overflow-x-clip bg-[radial-gradient(ellipse_at_50%_0%,#24242e_0%,#131317_55%,#0b0b0e_100%)]">
+      <AppPortal />
+      <div aria-hidden="true" className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
+        <div className="absolute -top-24 -right-32 size-[34rem] rounded-full bg-accent opacity-[.12] blur-[120px]" />
+        <div className="absolute top-[55%] -left-40 size-[30rem] rounded-full bg-spray opacity-[.11] blur-[120px]" />
+      </div>
+
+      <header className="sticky top-0 z-30 border-b border-white/12 bg-[linear-gradient(180deg,rgb(30_30_38/0.82),rgb(18_18_23/0.72))] shadow-[inset_0_-1px_0_rgb(255_255_255/0.04)] backdrop-blur-xl backdrop-saturate-150">
+        <div className="mx-auto flex min-h-16 max-w-5xl items-center justify-between gap-3 px-4 sm:min-h-[4.5rem] sm:px-6">
           <Link
-            href="/notifications"
-            className="rounded-md px-3 py-1.5 text-sm text-zinc-700 hover:bg-zinc-100 focus-visible:outline-2 dark:text-zinc-300 dark:hover:bg-zinc-900"
+            href="/groups"
+            className="flex items-center gap-2.5 rounded-xl"
+            aria-label="SYNCORA, go to your groups"
           >
-            Reminders
-            {unread ? (
-              <span className="ml-1.5 rounded-full bg-sky-600 px-1.5 py-0.5 text-xs font-semibold text-white">
-                {unread > 99 ? "99+" : unread}
-                <span className="sr-only"> unread</span>
-              </span>
-            ) : null}
+            <SprayMark size={36} />
+            <span className="hidden font-display text-2xl text-white sm:inline" aria-hidden="true">
+              SYNCORA<span className="text-accent">.</span>
+            </span>
           </Link>
-          <Link
-            href="/settings"
-            className="rounded-md px-3 py-1.5 text-sm text-zinc-700 hover:bg-zinc-100 focus-visible:outline-2 dark:text-zinc-300 dark:hover:bg-zinc-900"
-          >
-            Settings
-          </Link>
-          <LogoutButton action={signOut} />
-        </nav>
+          <nav aria-label="Main" className="flex items-center gap-1">
+            <MainNav unread={unread ?? 0} />
+            <div className="ml-1.5 sm:ml-2">
+              <AccountMenu
+                name={name}
+                avatar={avatarFor(user.id, profile?.avatar_key)}
+                signOut={signOut}
+              />
+            </div>
+          </nav>
+        </div>
       </header>
-      <main className="mx-auto w-full max-w-2xl flex-1 p-4">{children}</main>
+
+      <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-6 sm:px-6 sm:py-8">{children}</main>
     </div>
   );
 }

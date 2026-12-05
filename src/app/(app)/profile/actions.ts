@@ -13,6 +13,7 @@ import { generateFeedToken } from "@/lib/ics/feed-token";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { deviceIdSchema, deviceToggleSchema } from "@/lib/notify/subscription";
 import { digestSettingsSchema } from "@/lib/validation/digest";
+import { profileSchema } from "@/lib/validation/profile";
 
 /**
  * 7.4 Push on/off per device and removing a device. RLS limits both to your own devices
@@ -33,7 +34,7 @@ export async function setDeviceEnabled(formData: FormData): Promise<void> {
     .update({ enabled: parsed.data.enabled })
     .eq("id", parsed.data.id)
     .eq("user_id", user.id);
-  revalidatePath("/settings");
+  revalidatePath("/profile");
 }
 
 export async function removeDevice(formData: FormData): Promise<void> {
@@ -47,7 +48,7 @@ export async function removeDevice(formData: FormData): Promise<void> {
     .delete()
     .eq("id", parsed.data.id)
     .eq("user_id", user.id);
-  revalidatePath("/settings");
+  revalidatePath("/profile");
 }
 
 /**
@@ -66,7 +67,7 @@ export async function createCalendarFeed(): Promise<ActionResult<{ token: string
   if (status === "rate_limited") return { ok: false, message: RATE_LIMITED };
   if (status !== "created") return { ok: false, message: GENERIC_ERROR };
 
-  revalidatePath("/settings");
+  revalidatePath("/profile");
   return { ok: true, data: { token } };
 }
 
@@ -75,7 +76,7 @@ export async function revokeCalendarFeed(): Promise<void> {
   const { supabase, user } = await getCurrentUser();
   if (!user) redirect("/login");
   await supabase.rpc("revoke_calendar_feed");
-  revalidatePath("/settings");
+  revalidatePath("/profile");
 }
 
 /**
@@ -103,8 +104,8 @@ export async function disconnectGoogleCalendar(): Promise<void> {
     }
     await admin.from("google_calendar_links").delete().eq("user_id", user.id);
   }
-  revalidatePath("/settings");
-  redirect("/settings?calendar=disconnected");
+  revalidatePath("/profile");
+  redirect("/profile?calendar=disconnected");
 }
 
 /** 8.3 "Sync now": the same sync that runs after every change. */
@@ -112,7 +113,7 @@ export async function syncGoogleCalendarNow(): Promise<void> {
   const { user } = await getCurrentUser();
   if (!user) redirect("/login");
   await requestGoogleCalendarSync([user.id]);
-  redirect("/settings?calendar=syncing");
+  redirect("/profile?calendar=syncing");
 }
 
 /**
@@ -127,7 +128,7 @@ export async function updateDigestSettings(formData: FormData): Promise<void> {
     day: formData.get("day"),
     hour: formData.get("hour"),
   });
-  if (!parsed.success) redirect("/settings?digest=invalid");
+  if (!parsed.success) redirect("/profile?digest=invalid");
 
   const { error } = await supabase
     .from("profiles")
@@ -137,6 +138,27 @@ export async function updateDigestSettings(formData: FormData): Promise<void> {
       digest_hour: parsed.data.hour,
     })
     .eq("id", user.id);
-  revalidatePath("/settings");
-  redirect(`/settings?digest=${error ? "error" : "saved"}`);
+  revalidatePath("/profile");
+  redirect(`/profile?digest=${error ? "error" : "saved"}`);
+}
+
+/**
+ * 9B.2 Your name and avatar. RLS + column grants: only your own row, and the database only
+ * accepts the 10 built-in avatar keys. The header and every member list pick it up.
+ */
+export async function updateProfile(formData: FormData): Promise<void> {
+  const { supabase, user } = await getCurrentUser();
+  if (!user) redirect("/login");
+  const parsed = profileSchema.safeParse({
+    displayName: formData.get("displayName"),
+    avatar: formData.get("avatar"),
+  });
+  if (!parsed.success) redirect("/profile?profile=invalid");
+
+  const { error } = await supabase
+    .from("profiles")
+    .update({ display_name: parsed.data.displayName, avatar_key: parsed.data.avatar })
+    .eq("id", user.id);
+  revalidatePath("/", "layout");
+  redirect(`/profile?profile=${error ? "error" : "saved"}`);
 }
