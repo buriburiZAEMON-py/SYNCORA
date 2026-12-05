@@ -7,8 +7,7 @@ import { ESCALATION_SCHEDULE, EVENT_TEMPLATES } from "@/lib/events/templates";
 import { formatOffset } from "@/lib/time/deadline";
 import { REMINDER_OFFSET_OPTIONS } from "@/lib/validation/events";
 
-const inputClass =
-  "w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-base dark:border-zinc-700 dark:bg-zinc-950";
+const inputClass = "field w-full py-2 text-base";
 
 type Props = {
   action: (prev: ActionResult | null, formData: FormData) => Promise<ActionResult>;
@@ -62,13 +61,13 @@ export function EventForm({
   }
 
   return (
-    <form action={formAction} className="flex flex-col gap-3">
+    <form action={formAction} className="flex flex-col gap-4">
       <input type="hidden" name="groupId" value={groupId} />
       {eventId && <input type="hidden" name="eventId" value={eventId} />}
 
-      <label className="flex flex-col gap-1 text-sm">
+      <label className="flex flex-col gap-1.5 text-sm text-zinc-300">
         Type{" "}
-        <span className="text-zinc-500">
+        <span className="text-zinc-400">
           (optional{applyTemplates ? ", fills in suggested reminders" : ""})
         </span>
         <select
@@ -86,7 +85,7 @@ export function EventForm({
         </select>
       </label>
 
-      <label className="flex flex-col gap-1 text-sm">
+      <label className="flex flex-col gap-1.5 text-sm text-zinc-300">
         Title
         <input
           name="title"
@@ -97,8 +96,8 @@ export function EventForm({
           className={inputClass}
         />
       </label>
-      <label className="flex flex-col gap-1 text-sm">
-        Description <span className="text-zinc-500">(optional)</span>
+      <label className="flex flex-col gap-1.5 text-sm text-zinc-300">
+        Description <span className="text-zinc-400">(optional)</span>
         <textarea
           name="description"
           maxLength={2000}
@@ -108,7 +107,7 @@ export function EventForm({
           className={inputClass}
         />
       </label>
-      <label className="flex flex-col gap-1 text-sm">
+      <label className="flex flex-col gap-1.5 text-sm text-zinc-300">
         Deadline
         <input
           type="datetime-local"
@@ -117,22 +116,23 @@ export function EventForm({
           defaultValue={defaults.deadlineLocal}
           className={inputClass}
         />
-        <span className="text-xs text-zinc-500">
+        <span className="text-xs text-zinc-400">
           In your timezone: <strong>{timezone}</strong>
         </span>
       </label>
 
       {/* key: picking a template re-renders the checkboxes with its schedule. */}
-      <fieldset key={preset.n} className="flex flex-col gap-1 text-sm">
+      <fieldset key={preset.n} className="flex flex-col gap-1.5 text-sm text-zinc-300">
         <legend className="mb-1">Remind everyone</legend>
-        <div className="flex flex-wrap gap-x-4 gap-y-1">
+        <div className="flex flex-wrap gap-x-4 gap-y-2">
           {REMINDER_OFFSET_OPTIONS.map((minutes) => (
-            <label key={minutes} className="flex items-center gap-2">
+            <label key={minutes} className="flex min-h-9 items-center gap-2">
               <input
                 type="checkbox"
                 name="offsets"
                 value={minutes}
                 defaultChecked={preset.offsets.includes(minutes)}
+                className="size-4 accent-accent"
               />
               {formatOffset(minutes)}
             </label>
@@ -143,7 +143,7 @@ export function EventForm({
             type="checkbox"
             name="escalate"
             defaultChecked={preset.escalate}
-            className="mt-1"
+            className="mt-1 size-4 accent-accent"
           />
           <span>
             Escalate for people who haven&apos;t finished: extra, more urgent reminders{" "}
@@ -153,15 +153,11 @@ export function EventForm({
       </fieldset>
 
       {state && !state.ok && (
-        <p role="alert" className="text-sm text-red-700 dark:text-red-400">
+        <p role="alert" className="text-sm text-[#ff9a9a]">
           {state.message}
         </p>
       )}
-      <button
-        type="submit"
-        disabled={pending}
-        className="self-start rounded-md bg-zinc-900 px-4 py-2 font-medium text-white disabled:opacity-60 dark:bg-zinc-100 dark:text-zinc-900"
-      >
+      <button type="submit" disabled={pending} className="btn btn-primary self-start px-6">
         {pending ? "Saving…" : submitLabel}
       </button>
     </form>

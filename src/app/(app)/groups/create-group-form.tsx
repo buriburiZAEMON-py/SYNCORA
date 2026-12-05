@@ -6,8 +6,7 @@ import type { ActionResult } from "@/lib/actions";
 
 import { createGroup } from "./actions";
 
-const inputClass =
-  "w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-base dark:border-zinc-700 dark:bg-zinc-950";
+const inputClass = "field w-full py-2 text-base";
 
 export function CreateGroupForm() {
   const [state, formAction, pending] = useActionState<ActionResult | null, FormData>(
@@ -18,10 +17,11 @@ export function CreateGroupForm() {
   return (
     <form
       action={formAction}
-      className="flex flex-col gap-3 rounded-lg border border-zinc-200 p-4 dark:border-zinc-800"
+      id="create-group"
+      className="glass flex scroll-mt-24 flex-col gap-4 p-5 sm:p-6"
     >
-      <h2 className="font-semibold">Create a group</h2>
-      <label className="flex flex-col gap-1 text-sm">
+      <h2 className="text-xl font-bold">Create a group</h2>
+      <label className="flex flex-col gap-1.5 text-sm text-zinc-300">
         Name
         <input
           name="name"
@@ -31,20 +31,16 @@ export function CreateGroupForm() {
           className={inputClass}
         />
       </label>
-      <label className="flex flex-col gap-1 text-sm">
-        Description <span className="text-zinc-500">(optional)</span>
+      <label className="flex flex-col gap-1.5 text-sm text-zinc-300">
+        Description <span className="text-zinc-400">(optional)</span>
         <textarea name="description" maxLength={500} rows={2} className={inputClass} />
       </label>
       {state && !state.ok && (
-        <p role="alert" className="text-sm text-red-700 dark:text-red-400">
+        <p role="alert" className="text-sm text-[#ff9a9a]">
           {state.message}
         </p>
       )}
-      <button
-        type="submit"
-        disabled={pending}
-        className="self-start rounded-md bg-zinc-900 px-4 py-2 font-medium text-white disabled:opacity-60 dark:bg-zinc-100 dark:text-zinc-900"
-      >
+      <button type="submit" disabled={pending} className="btn btn-primary self-start px-6">
         {pending ? "Creating…" : "Create group"}
       </button>
     </form>

@@ -42,7 +42,7 @@ export function EnablePushCard() {
   };
 
   return (
-    <aside className="flex flex-col gap-2 rounded-lg border border-sky-200 bg-sky-50 p-4 text-sm dark:border-sky-900 dark:bg-sky-950">
+    <aside className="glass flex flex-wrap items-center justify-between gap-4 rounded-[1.25rem]! border-accent/35! px-5 py-4 text-sm">
       {view === "done" ? (
         <p>Notifications are on for this device.</p>
       ) : view === "blocked" ? (
@@ -76,16 +76,12 @@ export function EnablePushCard() {
                 setView(result === "saved" ? "done" : "blocked");
               })
             }
-            className="rounded-md bg-zinc-900 px-3 py-1.5 font-medium text-white hover:bg-zinc-700 disabled:opacity-60 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-300"
+            className="btn border-white bg-white text-[#141418] hover:bg-zinc-200"
           >
             {pending ? "Turning on…" : "Turn on"}
           </button>
         )}
-        <button
-          type="button"
-          onClick={dismiss}
-          className="rounded-md px-3 py-1.5 text-zinc-700 hover:bg-sky-100 dark:text-zinc-300 dark:hover:bg-sky-900"
-        >
+        <button type="button" onClick={dismiss} className="btn border-transparent text-zinc-300">
           {view === "ask" || view === "ios" ? "Not now" : "Close"}
         </button>
       </div>

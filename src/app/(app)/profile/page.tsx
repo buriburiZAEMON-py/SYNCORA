@@ -107,7 +107,7 @@ export default async function SettingsPage({
   }));
 
   return (
-    <section className="flex flex-col gap-5">
+    <section className="mx-auto flex w-full max-w-3xl flex-col gap-5">
       <h1 className="text-4xl font-bold tracking-tight">Profile</h1>
 
       {profileMessage && (
