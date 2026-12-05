@@ -20,8 +20,8 @@ insert into public.memberships (group_id, user_id, role) values
   ('9000000c-0000-0000-0000-000000000002', '00000000-0000-0000-0000-0000000000c3', 'owner');
 insert into public.events (id, group_id, title, deadline_at, created_by, ics_sequence) values
   ('e000000c-0000-0000-0000-000000000001', '9000000c-0000-0000-0000-000000000001', 'Essay', now() + interval '3 days', '00000000-0000-0000-0000-0000000000c1', 99),
-  ('e000000c-0000-0000-0000-000000000002', '9000000c-0000-0000-0000-000000000001', 'Quiz', now() - interval '10 days', '00000000-0000-0000-0000-0000000000c1', 0),
-  ('e000000c-0000-0000-0000-000000000003', '9000000c-0000-0000-0000-000000000001', 'Old exam', now() - interval '40 days', '00000000-0000-0000-0000-0000000000c1', 0),
+  ('e000000c-0000-0000-0000-000000000002', '9000000c-0000-0000-0000-000000000001', 'Quiz', now() + interval '1 day', '00000000-0000-0000-0000-0000000000c1', 0),
+  ('e000000c-0000-0000-0000-000000000003', '9000000c-0000-0000-0000-000000000001', 'Old exam', now() - interval '1 minute', '00000000-0000-0000-0000-0000000000c1', 0),
   ('e000000c-0000-0000-0000-000000000004', '9000000c-0000-0000-0000-000000000002', 'Carol private', now() + interval '1 day', '00000000-0000-0000-0000-0000000000c3', 0);
 insert into public.reminder_rules (event_id, offset_minutes) values
   ('e000000c-0000-0000-0000-000000000001', 60),
@@ -99,13 +99,13 @@ set local role service_role;
 select results_eq(
   $$ select title, offsets, done from public.calendar_feed_events('00000000-0000-0000-0000-0000000000c1') $$,
   $$ values ('Quiz'::text, '{}'::integer[], true), ('Essay draft'::text, '{1440,60}'::integer[], false) $$,
-  'the feed has the user''s group deadlines (recent past and future), alarms and done state');
+  'the feed has the user''s group upcoming deadlines, alarms and done state');
 select is(
   (select count(*)::int from public.calendar_feed_events('00000000-0000-0000-0000-0000000000c1') where title = 'Carol private'), 0,
   'events of groups the user is not in are never in their feed');
 select is(
   (select count(*)::int from public.calendar_feed_events('00000000-0000-0000-0000-0000000000c1') where title = 'Old exam'), 0,
-  'deadlines more than 30 days past are left out');
+  'an event whose deadline has passed is never in the feed');
 select is(
   (select done from public.calendar_feed_events('00000000-0000-0000-0000-0000000000c2') where title = 'Quiz'), false,
   'the done state is per person (Bob has not finished the quiz)');

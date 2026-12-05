@@ -12,9 +12,14 @@ import {
 } from "@/lib/actions";
 import { getCurrentUser } from "@/lib/auth/current-user";
 import { requestGoogleCalendarSync } from "@/lib/google/notify";
-import { canLeaveGroup, canRemoveMember } from "@/lib/groups/permissions";
+import { canRemoveMember } from "@/lib/groups/permissions";
 import { getMyRole } from "@/lib/groups/queries";
-import { createGroupSchema, memberActionSchema, uuidSchema } from "@/lib/validation/groups";
+import {
+  createGroupSchema,
+  deleteGroupSchema,
+  memberActionSchema,
+  uuidSchema,
+} from "@/lib/validation/groups";
 
 /** 3.1 Create a group. The creator becomes its owner (one atomic database function). */
 export async function createGroup(
@@ -43,7 +48,11 @@ export async function createGroup(
   redirect(`/groups/${result.group_id}`);
 }
 
-/** 3.5 Leave a group yourself. Owners can't leave. */
+/**
+ * Leave a group yourself (owner decision 2026-12-05). Members and admins just leave. An owner
+ * who is the only member deletes the group by leaving; an owner with other members must hand
+ * the group over first (transferOwnershipAndLeave). The database decides, under a lock.
+ */
 export async function leaveGroup(formData: FormData): Promise<void> {
   const { supabase, user } = await getCurrentUser();
   if (!user) redirect("/login");
@@ -51,15 +60,78 @@ export async function leaveGroup(formData: FormData): Promise<void> {
   const groupId = uuidSchema.safeParse(formData.get("groupId"));
   if (!groupId.success) redirect("/groups");
 
-  const role = await getMyRole(supabase, groupId.data, user.id);
-  if (!role || !canLeaveGroup(role)) redirect(`/groups/${groupId.data}?error=cannot_leave`);
+  const { data, error } = await supabase.rpc("leave_group", { p_group_id: groupId.data });
+  const status = data?.[0]?.status;
+  if (error || !status) redirect(`/groups/${groupId.data}?error=leave_failed`);
+  if (status === "needs_new_owner") redirect(`/groups/${groupId.data}?error=needs_new_owner`);
+  if (status !== "left" && status !== "group_deleted") redirect("/groups");
 
-  await supabase.from("memberships").delete().eq("group_id", groupId.data).eq("user_id", user.id);
   // 8.3 The group's deadlines leave your Google Calendar.
   await requestGoogleCalendarSync([user.id]);
-
   revalidatePath("/groups");
-  redirect("/groups");
+  redirect(`/groups?left=${status === "group_deleted" ? "deleted" : "left"}`);
+}
+
+/** The owner hands the group to another member and leaves, in one database transaction. */
+export async function transferOwnershipAndLeave(formData: FormData): Promise<void> {
+  const { supabase, user } = await getCurrentUser();
+  if (!user) redirect("/login");
+
+  const parsed = memberActionSchema.safeParse({
+    groupId: formData.get("groupId"),
+    userId: formData.get("newOwnerId"),
+  });
+  if (!parsed.success) {
+    const groupId = uuidSchema.safeParse(formData.get("groupId"));
+    redirect(groupId.success ? `/groups/${groupId.data}?error=pick_owner` : "/groups");
+  }
+  const { groupId, userId } = parsed.data;
+
+  const { data, error } = await supabase.rpc("transfer_ownership_and_leave", {
+    p_group_id: groupId,
+    p_new_owner_id: userId,
+  });
+  const status = data?.[0]?.status;
+  if (error || status !== "left") redirect(`/groups/${groupId}?error=transfer_failed`);
+
+  await requestGoogleCalendarSync([user.id]);
+  revalidatePath("/groups");
+  redirect("/groups?left=left");
+}
+
+/** Only the owner deletes a group, after typing its name. Everything in it is deleted. */
+export async function deleteGroup(formData: FormData): Promise<void> {
+  const { supabase, user } = await getCurrentUser();
+  if (!user) redirect("/login");
+
+  const parsed = deleteGroupSchema.safeParse({
+    groupId: formData.get("groupId"),
+    confirmName: formData.get("confirmName"),
+  });
+  if (!parsed.success) {
+    const groupId = uuidSchema.safeParse(formData.get("groupId"));
+    redirect(groupId.success ? `/groups/${groupId.data}?error=name_mismatch` : "/groups");
+  }
+  const { groupId, confirmName } = parsed.data;
+
+  // Read the members first (RLS: you can see your own group's members): their Google
+  // calendars must drop the group's deadlines once it is gone.
+  const { data: members } = await supabase
+    .from("memberships")
+    .select("user_id")
+    .eq("group_id", groupId);
+
+  const { data, error } = await supabase.rpc("delete_group", {
+    p_group_id: groupId,
+    p_confirm_name: confirmName,
+  });
+  const status = data?.[0]?.status;
+  if (status === "name_mismatch") redirect(`/groups/${groupId}?error=name_mismatch`);
+  if (error || status !== "deleted") redirect(`/groups/${groupId}?error=delete_failed`);
+
+  await requestGoogleCalendarSync((members ?? []).map((m) => m.user_id));
+  revalidatePath("/groups");
+  redirect("/groups?left=deleted");
 }
 
 /** 3.5 Remove someone else. Owner removes admins/members; admins remove members. */

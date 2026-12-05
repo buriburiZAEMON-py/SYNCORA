@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  canLeaveGroup,
+  canDeleteGroup,
+  leaveKind,
   canManageInvites,
   canRemoveMember,
   type GroupRole,
@@ -31,10 +32,20 @@ describe("canRemoveMember (mirrors the RLS policy)", () => {
 });
 
 describe("leave / invites", () => {
-  it("only non-owners can leave", () => {
-    expect(canLeaveGroup("owner")).toBe(false);
-    expect(canLeaveGroup("admin")).toBe(true);
-    expect(canLeaveGroup("member")).toBe(true);
+  it("members and admins just leave", () => {
+    expect(leaveKind("admin", 5)).toBe("leave");
+    expect(leaveKind("member", 2)).toBe("leave");
+  });
+  it("an owner with other members hands the group over first", () => {
+    expect(leaveKind("owner", 2)).toBe("hand_over");
+  });
+  it("an owner who is the only member deletes the group by leaving", () => {
+    expect(leaveKind("owner", 1)).toBe("leave_and_delete");
+  });
+  it("only the owner deletes a group", () => {
+    expect(canDeleteGroup("owner")).toBe(true);
+    expect(canDeleteGroup("admin")).toBe(false);
+    expect(canDeleteGroup("member")).toBe(false);
   });
   it("only owner and admins manage invites", () => {
     expect(canManageInvites("owner")).toBe(true);

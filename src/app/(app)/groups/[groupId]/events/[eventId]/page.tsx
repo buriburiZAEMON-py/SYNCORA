@@ -74,6 +74,11 @@ export default async function EventPage({
     .maybeSingle();
   if (error) throw new Error("Could not load the event.");
   if (!event) notFound();
+  // Ended events are deleted with everything about them (owner decision 2026-12-05). Until
+  // the cleanup job runs, send people back to the group instead of showing it.
+  if (DateTime.fromISO(event.deadline_at) <= DateTime.utc()) {
+    redirect(`/groups/${event.group_id}?error=event_ended`);
+  }
 
   const [role, timezone, members, completions, assignments, nudges, snooze, updates] =
     await Promise.all([
