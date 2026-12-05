@@ -52,3 +52,7 @@ export const digestDueData = z.object({
   localDate: z.iso.date(),
 });
 export const digestDue = eventType("syncora/digest.due", { schema: digestDueData });
+
+/** 9A An owner or admin posted an Event Update: notify the other members (ids only). */
+export const updatePostedData = z.object({ updateId: z.uuid() });
+export const updatePosted = eventType("syncora/update.posted", { schema: updatePostedData });

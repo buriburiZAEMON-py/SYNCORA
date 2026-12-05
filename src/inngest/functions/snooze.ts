@@ -26,7 +26,9 @@ export const deliverSnoozedReminder = inngest.createFunction(
     if (delivered.status !== "delivered" || !delivered.notificationId) return delivered;
 
     const notificationId = delivered.notificationId;
-    const push = await step.run("send-push", () => sendNotificationPush(notificationId));
+    const push = await step.run("send-push", () =>
+      sendNotificationPush(notificationId, { snooze: true }),
+    );
     return { status: delivered.status, push };
   },
 );
