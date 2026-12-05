@@ -1,12 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  buildCalendar,
-  dueInLabel,
-  eventUid,
-  icsFilename,
-  type IcsEvent,
-} from "@/lib/ics/calendar";
+import { buildCalendar, dueInLabel, eventUid, type IcsEvent } from "@/lib/ics/calendar";
 import {
   clientIp,
   clientKey,
@@ -36,7 +30,7 @@ const unfold = (ics: string) => ics.replace(/\r\n /g, "").split("\r\n");
 const prop = (ics: string, name: string) =>
   unfold(ics).filter((l) => l.startsWith(`${name}:`) || l.startsWith(`${name};`));
 
-describe(".ics structure (8.1, rules.md §13)", () => {
+describe(".ics structure (rules.md §13)", () => {
   it("uses CRLF line endings only, ending with CRLF", () => {
     const ics = build({ description: "line one\nline two" });
     expect(ics.endsWith("END:VCALENDAR\r\n")).toBe(true);
@@ -116,29 +110,16 @@ describe("alarms from the reminder times", () => {
 });
 
 describe("feed calendar (8.2)", () => {
-  it("has a name and a refresh hint; the one-off file doesn't", () => {
+  it("has a name and a refresh hint", () => {
     const feed = build({}, true);
     expect(prop(feed, "X-WR-CALNAME")).toEqual(["X-WR-CALNAME:SYNCORA deadlines"]);
     expect(prop(feed, "REFRESH-INTERVAL")).toEqual(["REFRESH-INTERVAL;VALUE=DURATION:PT1H"]);
-    expect(prop(build(), "X-WR-CALNAME")).toEqual([]);
   });
 
   it("an empty feed is still a valid calendar", () => {
     const ics = buildCalendar({ origin: ORIGIN, events: [], feed: true });
     expect(unfold(ics)[0]).toBe("BEGIN:VCALENDAR");
     expect(ics).toContain("END:VCALENDAR\r\n");
-  });
-});
-
-describe("download file name", () => {
-  it.each([
-    ["Submit report", "syncora-submit-report.ics"],
-    ["Café: résumé!!", "syncora-cafe-resume.ics"],
-    ['../../etc/passwd" x', "syncora-etc-passwd-x.ics"],
-    ["日本語", "syncora.ics"],
-    ["a".repeat(80), `syncora-${"a".repeat(50)}.ics`],
-  ])("%s -> %s", (title, name) => {
-    expect(icsFilename(title)).toBe(name);
   });
 });
 

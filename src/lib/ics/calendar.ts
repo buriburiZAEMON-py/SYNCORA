@@ -92,16 +92,3 @@ export function buildCalendar(options: {
   // RFC 5545: every line ends with CRLF, the last one too.
   return `${calendar.toString()}\r\n`;
 }
-
-/** A safe download name: "syncora-submit-report.ics" (ASCII letters, digits, dashes). */
-export function icsFilename(title: string): string {
-  const slug = title
-    .normalize("NFKD")
-    .replace(/\p{M}/gu, "") // drop accent marks: é -> e
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 50)
-    .replace(/-+$/, "");
-  return `syncora${slug ? `-${slug}` : ""}.ics`;
-}

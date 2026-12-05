@@ -136,21 +136,6 @@ export default async function EventPage({
         <p className="mt-2 text-xl font-bold tabular-nums">
           <Countdown deadline={event.deadline_at} nowIso={nowIso} />
         </p>
-        {/* 8.1 One-off .ics file. A plain link: the browser downloads it (the route sets
-            Content-Disposition), no client code needed. */}
-        <a
-          href={`/api/events/${event.id}/ics`}
-          className="mt-3 inline-block rounded-md border border-zinc-300 px-3 py-1 text-sm hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-900"
-        >
-          Add to calendar (.ics)
-        </a>
-        <p className="mt-1 text-xs text-zinc-500">
-          A one-time copy. For deadlines that stay up to date, use the calendar link in{" "}
-          <Link href="/settings" className="underline">
-            Settings
-          </Link>
-          .
-        </p>
       </div>
 
       <StatusPanel

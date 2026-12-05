@@ -34,7 +34,6 @@ describe("isPublicPath", () => {
     expect(isPublicPath("/api/inngestx")).toBe(false);
     expect(isPublicPath("/api/calendar/abc")).toBe(true);
     expect(isPublicPath("/api/calendarx")).toBe(false);
-    expect(isPublicPath("/api/events/x/ics")).toBe(false);
     expect(isPublicPath("/api/push")).toBe(false);
   });
 

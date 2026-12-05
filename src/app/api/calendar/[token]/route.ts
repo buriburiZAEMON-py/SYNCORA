@@ -59,5 +59,5 @@ export async function GET(
       done: r.done,
     })),
   });
-  return new NextResponse(body, { headers: icsHeaders("syncora.ics", "inline") });
+  return new NextResponse(body, { headers: icsHeaders("syncora.ics") });
 }
