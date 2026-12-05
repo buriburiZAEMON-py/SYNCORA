@@ -99,7 +99,7 @@ export async function createEvent(
   const timezone = await getMyTimezone(supabase, user.id);
   const input = parseEventForm(formData, timezone, { mode: "create" });
   if (!input.ok) return input;
-  const { groupId, title, description, deadlineUtc, offsets } = input.data;
+  const { groupId, title, description, deadlineUtc, offsets, category, escalate } = input.data;
 
   // Any member may create events (RLS checks it again).
   const role = await getMyRole(supabase, groupId, user.id);
@@ -111,6 +111,8 @@ export async function createEvent(
     p_description: description,
     p_deadline_at: deadlineUtc,
     p_offsets: offsets,
+    ...(category ? { p_category: category } : {}),
+    p_escalate: escalate,
   });
   if (error || !eventId) return { ok: false, message: GENERIC_ERROR };
 

@@ -165,8 +165,11 @@ export default async function GroupPage({ params, searchParams }: PageProps<"/gr
                 description: "",
                 deadlineLocal: suggestedDeadline,
                 offsets: DEFAULT_REMINDER_OFFSETS,
+                category: null,
+                escalate: false,
               }}
               submitLabel="Create event"
+              applyTemplates
             />
           </div>
         </details>

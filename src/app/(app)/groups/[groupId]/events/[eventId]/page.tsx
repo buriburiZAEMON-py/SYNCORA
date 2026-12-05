@@ -9,14 +9,16 @@ import { EventForm } from "@/components/events/event-form";
 import { LiveGroupRefresh } from "@/components/live-group-refresh";
 import { getCurrentUser } from "@/lib/auth/current-user";
 import { buildStatus, NUDGE_MESSAGES } from "@/lib/events/status";
+import { categoryLabel } from "@/lib/events/templates";
 import { canManageEvent } from "@/lib/groups/permissions";
 import { getMyRole } from "@/lib/groups/queries";
 import { getMyTimezone } from "@/lib/profiles/queries";
+import { availableSnoozes, SNOOZE_MESSAGES } from "@/lib/reminders/snooze";
 import { formatInZone, formatOffset, reminderTime, toLocalInputValue } from "@/lib/time/deadline";
 import { formatRelative } from "@/lib/time/format";
 import { uuidSchema } from "@/lib/validation/groups";
 
-import { deleteEvent, updateEvent } from "./actions";
+import { cancelSnooze, deleteEvent, snoozeReminders, updateEvent } from "./actions";
 import { StatusPanel } from "./status-panel";
 
 export const metadata: Metadata = { title: "Event · SYNCORA" };
@@ -42,7 +44,7 @@ export default async function EventPage({
   const { data: event, error } = await supabase
     .from("events")
     .select(
-      "id, group_id, title, description, deadline_at, created_by, updated_at, groups(name), creator:profiles!events_created_by_fkey(display_name), reminder_rules(offset_minutes)",
+      "id, group_id, title, description, category, deadline_at, created_by, updated_at, groups(name), creator:profiles!events_created_by_fkey(display_name), reminder_rules(offset_minutes, escalation_level)",
     )
     .eq("id", eventId.data)
     .eq("group_id", groupId.data)
@@ -50,7 +52,7 @@ export default async function EventPage({
   if (error) throw new Error("Could not load the event.");
   if (!event) notFound();
 
-  const [role, timezone, members, completions, assignments, nudges] = await Promise.all([
+  const [role, timezone, members, completions, assignments, nudges, snooze] = await Promise.all([
     getMyRole(supabase, event.group_id, user.id),
     getMyTimezone(supabase, user.id),
     supabase
@@ -67,6 +69,14 @@ export default async function EventPage({
       .eq("to_user", user.id)
       .order("created_at", { ascending: false })
       .limit(3),
+    // 9.3 RLS: only your own snooze.
+    supabase
+      .from("snoozes")
+      .select("until")
+      .eq("event_id", event.id)
+      .eq("user_id", user.id)
+      .is("delivered_at", null)
+      .maybeSingle(),
   ]);
   if (!role) notFound();
   const canManage = canManageEvent(role, event.created_by === user.id);
@@ -78,6 +88,11 @@ export default async function EventPage({
   const errorKey = Array.isArray(query.error) ? query.error[0] : query.error;
   const nudgeKey = Array.isArray(query.nudge) ? query.nudge[0] : query.nudge;
   const nudgeMessage = nudgeKey ? (NUDGE_MESSAGES[nudgeKey] ?? "Couldn't send the nudge.") : null;
+  const snoozeKey = Array.isArray(query.snooze) ? query.snooze[0] : query.snooze;
+  const snoozeMessage = snoozeKey ? (SNOOZE_MESSAGES[snoozeKey] ?? null) : null;
+  const typeLabel = categoryLabel(event.category);
+  const chosenRules = rules.filter((r) => r.escalation_level === 0);
+  const escalates = rules.some((r) => r.escalation_level > 0);
 
   const status = buildStatus(
     (members.data ?? []).map((m) => ({
@@ -89,6 +104,8 @@ export default async function EventPage({
   );
   const meDone = status.rows.some((r) => r.userId === user.id && r.done);
   const myNudges = meDone ? [] : (nudges.data ?? []);
+  const mySnooze = snooze.data && DateTime.fromISO(snooze.data.until) > now ? snooze.data : null;
+  const snoozeChoices = meDone || isPast ? [] : availableSnoozes(event.deadline_at, timezone, now);
 
   return (
     <section className="flex flex-col gap-6">
@@ -98,6 +115,11 @@ export default async function EventPage({
           ← {event.groups?.name ?? "Group"}
         </Link>
         <h1 className="mt-1 text-2xl font-semibold break-words">{event.title}</h1>
+        {typeLabel && (
+          <span className="mt-1 inline-block rounded-full bg-sky-100 px-2 py-0.5 text-xs text-sky-900 dark:bg-sky-900 dark:text-sky-100">
+            {typeLabel}
+          </span>
+        )}
         <p className="text-xs text-zinc-500">
           Added by {event.creator?.display_name || "a former member"} · updated{" "}
           {formatRelative(event.updated_at)}
@@ -126,6 +148,11 @@ export default async function EventPage({
       {nudgeMessage && (
         <p role="status" className="text-sm text-zinc-700 dark:text-zinc-300">
           {nudgeMessage}
+        </p>
+      )}
+      {snoozeMessage && (
+        <p role="status" className="text-sm text-zinc-700 dark:text-zinc-300">
+          {snoozeMessage}
         </p>
       )}
 
@@ -165,15 +192,58 @@ export default async function EventPage({
                 <li key={r.offset_minutes} className={at.passed ? "text-zinc-400" : undefined}>
                   <span className="font-medium">{formatOffset(r.offset_minutes)}</span> ·{" "}
                   {formatInZone(at.iso, timezone)}
+                  {r.escalation_level > 0 && (
+                    <span className="ml-1 text-amber-700 dark:text-amber-400">
+                      {r.escalation_level >= 2 ? "urgent" : "escalation"}
+                    </span>
+                  )}
                   {at.passed && " (already passed)"}
                 </li>
               );
             })}
           </ul>
         )}
-        <p className="text-xs text-zinc-500">
-          Reminder delivery (push and calendar) is switched on in a later update.
-        </p>
+        {escalates && (
+          <p className="text-xs text-zinc-500">
+            Escalation reminders only go to people who haven&apos;t marked it done.
+          </p>
+        )}
+
+        {mySnooze ? (
+          <form action={cancelSnooze} className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+            <input type="hidden" name="groupId" value={event.group_id} />
+            <input type="hidden" name="eventId" value={event.id} />
+            <span>Your reminders are snoozed until {formatInZone(mySnooze.until, timezone)}.</span>
+            <button
+              type="submit"
+              className="rounded-md border border-zinc-300 px-2 py-0.5 dark:border-zinc-700"
+            >
+              Cancel snooze
+            </button>
+          </form>
+        ) : (
+          snoozeChoices.length > 0 && (
+            <form
+              action={snoozeReminders}
+              className="mt-2 flex flex-wrap items-center gap-2 text-sm"
+            >
+              <input type="hidden" name="groupId" value={event.group_id} />
+              <input type="hidden" name="eventId" value={event.id} />
+              <span className="text-zinc-600 dark:text-zinc-400">Snooze my reminders:</span>
+              {snoozeChoices.map((c) => (
+                <button
+                  key={c.option}
+                  type="submit"
+                  name="option"
+                  value={c.option}
+                  className="rounded-md border border-zinc-300 px-2 py-0.5 hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-900"
+                >
+                  {c.label}
+                </button>
+              ))}
+            </form>
+          )
+        )}
       </div>
 
       {canManage && (
@@ -190,7 +260,9 @@ export default async function EventPage({
                   title: event.title,
                   description: event.description,
                   deadlineLocal: toLocalInputValue(event.deadline_at, timezone),
-                  offsets: rules.map((r) => r.offset_minutes),
+                  offsets: chosenRules.map((r) => r.offset_minutes),
+                  category: event.category,
+                  escalate: escalates,
                 }}
                 submitLabel="Save changes"
               />

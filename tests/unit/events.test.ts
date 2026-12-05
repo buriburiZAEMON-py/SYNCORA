@@ -33,8 +33,32 @@ describe("parseEventForm", () => {
         description: "",
         deadlineUtc: "2026-12-12T12:30:00.000Z",
         offsets: [4320, 1440, 120],
+        category: null,
+        escalate: false,
       },
     });
+  });
+  it("9.1/9.2 reads the type and the escalation choice", () => {
+    const r = parseEventForm(
+      form({ ...base, category: "hackathon", escalate: "on" }),
+      "UTC",
+      { mode: "create" },
+      NOW,
+    );
+    expect(r.ok && r.data.category).toBe("hackathon");
+    expect(r.ok && r.data.escalate).toBe(true);
+  });
+  it("9.1 no type chosen means no category", () => {
+    const r = parseEventForm(form({ ...base, category: "" }), "UTC", { mode: "create" }, NOW);
+    expect(r.ok && r.data.category).toBeNull();
+  });
+  it("9.1 refuses a type the app doesn't know", () => {
+    const r = parseEventForm(form({ ...base, category: "party" }), "UTC", { mode: "create" }, NOW);
+    expect(r.ok).toBe(false);
+  });
+  it("9.2 refuses an odd escalate value", () => {
+    const r = parseEventForm(form({ ...base, escalate: "yes" }), "UTC", { mode: "create" }, NOW);
+    expect(r.ok).toBe(false);
   });
   it("accepts no reminders at all", () => {
     const r = parseEventForm(form(base), "UTC", { mode: "create" }, NOW);

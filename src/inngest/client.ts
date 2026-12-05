@@ -37,3 +37,18 @@ export const googleCalendarSyncData = z.object({ userId: z.uuid() });
 export const googleCalendarSync = eventType("syncora/google-calendar.sync", {
   schema: googleCalendarSyncData,
 });
+
+/** 9.3 Someone snoozed an event: deliver one reminder to them at `until`. */
+export const snoozeSetData = z.object({
+  userId: z.uuid(),
+  eventId: z.uuid(),
+  until: z.iso.datetime({ offset: true }),
+});
+export const snoozeSet = eventType("syncora/snooze.set", { schema: snoozeSetData });
+
+/** 9.4 One person's weekly digest is due (their local date). */
+export const digestDueData = z.object({
+  userId: z.uuid(),
+  localDate: z.iso.date(),
+});
+export const digestDue = eventType("syncora/digest.due", { schema: digestDueData });

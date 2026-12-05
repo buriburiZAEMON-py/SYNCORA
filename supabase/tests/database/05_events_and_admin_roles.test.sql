@@ -180,13 +180,13 @@ select is_empty($$ select 1 from public.reminder_rules where event_id = (select 
 
 -- ===== Function privileges =====================================================
 reset role;
-select ok(not has_function_privilege('anon', 'public.create_event(uuid, text, text, timestamptz, integer[])', 'execute'),
+select ok(not has_function_privilege('anon', 'public.create_event(uuid, text, text, timestamptz, integer[], text, boolean)', 'execute'),
   'logged-out visitors cannot call create_event');
 select ok(not has_function_privilege('anon', 'public.set_member_role(uuid, uuid, public.membership_role)', 'execute'),
   'logged-out visitors cannot call set_member_role');
 select ok(not has_function_privilege('authenticated', 'public.mark_reminders_for_rebuild()', 'execute'),
   'the rebuild trigger function cannot be called directly');
-select ok(has_function_privilege('authenticated', 'public.update_event(uuid, text, text, timestamptz, integer[])', 'execute'),
+select ok(has_function_privilege('authenticated', 'public.update_event(uuid, text, text, timestamptz, integer[], text, boolean)', 'execute'),
   'signed-in users can call update_event (RLS decides what it may change)');
 
 select * from finish();

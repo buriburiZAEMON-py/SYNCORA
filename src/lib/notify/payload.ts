@@ -9,6 +9,8 @@ export type PushMessage = {
   url: string;
   /** Same tag = the device replaces, not stacks, a repeated notification. */
   tag: string;
+  /** 9.2 Escalated reminder: stays on screen until the user acts on it. */
+  urgent?: true;
 };
 
 const IN_APP_PATH = /^\/[A-Za-z0-9/_-]*$/;
@@ -22,13 +24,15 @@ export function buildPushMessage(input: {
   title: string;
   body: string;
   link: string | null;
-  reminderId: string;
+  tag: string;
+  urgent?: boolean;
 }): PushMessage {
   return {
     title: input.title.slice(0, 120) || "SYNCORA",
     body: input.body.slice(0, 240),
     url: safeInAppPath(input.link),
-    tag: `reminder-${input.reminderId}`,
+    tag: input.tag.slice(0, 64),
+    ...(input.urgent ? { urgent: true as const } : {}),
   };
 }
 
@@ -36,6 +40,6 @@ export function buildPushMessage(input: {
  * Web Push "Topic" header: lets the push service replace an undelivered copy of the same
  * message. At most 32 URL-safe characters; a uuid without dashes is exactly 32.
  */
-export function pushTopic(reminderId: string): string {
-  return reminderId.replace(/[^A-Za-z0-9]/g, "").slice(0, 32);
+export function pushTopic(id: string): string {
+  return id.replace(/[^A-Za-z0-9]/g, "").slice(0, 32);
 }

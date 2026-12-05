@@ -83,6 +83,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"digests": {
+                  Row: {
+                    "created_at": string,"deadlines": number,"local_date": string,"notification_id": string | null,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"deadlines"?: number,"local_date": string,"notification_id"?: string | null,"user_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"deadlines"?: number,"local_date"?: string,"notification_id"?: string | null,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "digests_notification_id_fkey"
+      columns: ["notification_id"]
+isOneToOne: false
+      referencedRelation: "notifications"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "digests_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"event_assignments": {
                   Row: {
                     "created_at": string,"event_id": string,"note": string,"user_id": string
@@ -249,14 +275,14 @@ isOneToOne: false
                   ]
                 },"notifications": {
                   Row: {
-                    "body": string,"created_at": string,"event_id": string | null,"id": string,"kind": string,"link": string | null,"read_at": string | null,"reminder_id": string | null,"title": string,"user_id": string
+                    "body": string,"created_at": string,"event_id": string | null,"id": string,"kind": string,"link": string | null,"push_attempts": number,"push_status": string | null,"read_at": string | null,"reminder_id": string | null,"title": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "body"?: string,"created_at"?: string,"event_id"?: string | null,"id"?: string,"kind": string,"link"?: string | null,"read_at"?: string | null,"reminder_id"?: string | null,"title": string,"user_id": string
+                    "body"?: string,"created_at"?: string,"event_id"?: string | null,"id"?: string,"kind": string,"link"?: string | null,"push_attempts"?: number,"push_status"?: string | null,"read_at"?: string | null,"reminder_id"?: string | null,"title": string,"user_id": string
                   }
                   Update: {
-                    "body"?: string,"created_at"?: string,"event_id"?: string | null,"id"?: string,"kind"?: string,"link"?: string | null,"read_at"?: string | null,"reminder_id"?: string | null,"title"?: string,"user_id"?: string
+                    "body"?: string,"created_at"?: string,"event_id"?: string | null,"id"?: string,"kind"?: string,"link"?: string | null,"push_attempts"?: number,"push_status"?: string | null,"read_at"?: string | null,"reminder_id"?: string | null,"title"?: string,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -313,14 +339,14 @@ isOneToOne: false
                   ]
                 },"profiles": {
                   Row: {
-                    "avatar_url": string | null,"created_at": string,"display_name": string,"email": string | null,"id": string,"timezone": string,"updated_at": string
+                    "avatar_url": string | null,"created_at": string,"digest_day": number,"digest_enabled": boolean,"digest_hour": number,"display_name": string,"email": string | null,"id": string,"timezone": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "avatar_url"?: string | null,"created_at"?: string,"display_name"?: string,"email"?: string | null,"id": string,"timezone"?: string,"updated_at"?: string
+                    "avatar_url"?: string | null,"created_at"?: string,"digest_day"?: number,"digest_enabled"?: boolean,"digest_hour"?: number,"display_name"?: string,"email"?: string | null,"id": string,"timezone"?: string,"updated_at"?: string
                   }
                   Update: {
-                    "avatar_url"?: string | null,"created_at"?: string,"display_name"?: string,"email"?: string | null,"id"?: string,"timezone"?: string,"updated_at"?: string
+                    "avatar_url"?: string | null,"created_at"?: string,"digest_day"?: number,"digest_enabled"?: boolean,"digest_hour"?: number,"display_name"?: string,"email"?: string | null,"id"?: string,"timezone"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     
@@ -391,6 +417,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"snoozes": {
+                  Row: {
+                    "created_at": string,"delivered_at": string | null,"event_id": string,"until": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"delivered_at"?: string | null,"event_id": string,"until": string,"user_id": string
+                  }
+                  Update: {
+                    "created_at"?: string,"delivered_at"?: string | null,"event_id"?: string,"until"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "snoozes_event_id_fkey"
+      columns: ["event_id"]
+isOneToOne: false
+      referencedRelation: "events"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "snoozes_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 }
           }
           Views: {
@@ -405,16 +457,21 @@ isOneToOne: false
 "can_manage_event":
 { Args: { "p_event_id": string }; Returns: boolean
                            },
+"claim_notification_push":
+{ Args: { "p_notification_id": string }; Returns: {
+              "auth": string,"body": string,"channel_id": string,"endpoint": string,"link": string,"p256dh": string,"title": string
+            }[]
+                           },
 "claim_push_targets":
 { Args: { "p_rule_id": string,"p_send_at": string }; Returns: {
-              "auth": string,"body": string,"channel_id": string,"endpoint": string,"link": string,"p256dh": string,"reminder_id": string,"title": string
+              "auth": string,"body": string,"channel_id": string,"endpoint": string,"link": string,"p256dh": string,"reminder_id": string,"title": string,"urgent": boolean
             }[]
                            },
 "create_calendar_feed":
 { Args: { "p_token_hash": string }; Returns: string
                            },
 "create_event":
-{ Args: { "p_deadline_at": string,"p_description": string,"p_group_id": string,"p_offsets": (number)[],"p_title": string }; Returns: string
+{ Args: { "p_category"?: string,"p_deadline_at": string,"p_description": string,"p_escalate"?: boolean,"p_group_id": string,"p_offsets": (number)[],"p_title": string }; Returns: string
                            },
 "create_group":
 { Args: { "p_description"?: string,"p_name": string }; Returns: {
@@ -426,14 +483,42 @@ isOneToOne: false
               "invite_id": string,"status": string
             }[]
                            },
+"deliver_digest":
+{ Args: { "p_local_date": string,"p_user_id": string }; Returns: {
+              "deadlines": number,"notification_id": string,"status": string
+            }[]
+                           },
 "deliver_reminder_slot":
 { Args: { "p_event_id": string,"p_rule_id": string,"p_send_at": string }; Returns: {
               "delivered": number,"skipped": number,"status": string
             }[]
                            },
+"deliver_snoozed_reminder":
+{ Args: { "p_event_id": string,"p_until": string,"p_user_id": string }; Returns: {
+              "notification_id": string,"status": string
+            }[]
+                           },
+"desired_reminder_rules":
+{ Args: { "p_escalate": boolean,"p_offsets": (number)[] }; Returns: {
+              "level": number,"offset_minutes": number
+            }[]
+                           },
+"due_digest_users":
+{ Args: { "p_now": string }; Returns: {
+              "local_date": string,"user_id": string
+            }[]
+                           },
 "due_reminder_slots":
 { Args: { "p_event_id": string,"p_horizon_seconds": number }; Returns: {
               "event_id": string,"rule_id": string,"send_at": string
+            }[]
+                           },
+"escalation_note":
+{ Args: { "p_level": number }; Returns: string
+                           },
+"escalation_schedule":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "level": number,"offset_minutes": number
             }[]
                            },
 "event_group_id":
@@ -479,6 +564,11 @@ isOneToOne: false
 "mark_reminder_slots_scheduled":
 { Args: { "p_rule_ids": (string)[],"p_send_ats": (string)[] }; Returns: number
                            },
+"my_digest_settings":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "digest_day": number,"digest_enabled": boolean,"digest_hour": number,"timezone": string
+            }[]
+                           },
 "open_calendar_feed":
 { Args: { "p_client_key": string,"p_token_hash": string }; Returns: {
               "status": string,"user_id": string
@@ -486,6 +576,9 @@ isOneToOne: false
                            },
 "rate_limit_check":
 { Args: { "p_key": string,"p_limit": number,"p_window_seconds": number }; Returns: boolean
+                           },
+"record_notification_push":
+{ Args: { "p_dead_channels": (string)[],"p_notification_id": string,"p_outcome": string }; Returns: undefined
                            },
 "record_push_results":
 { Args: { "p_dead_channels": (string)[],"p_no_device": (string)[],"p_sent": (string)[] }; Returns: undefined
@@ -508,8 +601,14 @@ isOneToOne: false
 "shares_group_with":
 { Args: { "p_user_id": string }; Returns: boolean
                            },
+"snooze_event":
+{ Args: { "p_event_id": string,"p_until": string }; Returns: string
+                           },
+"time_left_label":
+{ Args: { "p_minutes": number }; Returns: string
+                           },
 "update_event":
-{ Args: { "p_deadline_at": string,"p_description": string,"p_event_id": string,"p_offsets": (number)[],"p_title": string }; Returns: boolean
+{ Args: { "p_category"?: string,"p_deadline_at": string,"p_description": string,"p_escalate"?: boolean,"p_event_id": string,"p_offsets": (number)[],"p_title": string }; Returns: boolean
                            }
           }
           Enums: {

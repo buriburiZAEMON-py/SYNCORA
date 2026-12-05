@@ -8,6 +8,7 @@ import { PushSettings } from "@/components/pwa/push-settings";
 import { getCurrentUser } from "@/lib/auth/current-user";
 import { isGoogleCalendarConfigured } from "@/lib/env.server";
 import { formatRelative } from "@/lib/time/format";
+import { DIGEST_DAYS, DIGEST_HOUR_MAX, DIGEST_HOUR_MIN, hourLabel } from "@/lib/validation/digest";
 
 import {
   createCalendarFeed,
@@ -16,6 +17,7 @@ import {
   revokeCalendarFeed,
   setDeviceEnabled,
   syncGoogleCalendarNow,
+  updateDigestSettings,
 } from "./actions";
 
 export const metadata: Metadata = { title: "Settings · SYNCORA" };
@@ -24,9 +26,9 @@ export const metadata: Metadata = { title: "Settings · SYNCORA" };
 export default async function SettingsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ calendar?: string | string[] }>;
+  searchParams: Promise<{ calendar?: string | string[]; digest?: string | string[] }>;
 }) {
-  const { calendar } = await searchParams;
+  const { calendar, digest } = await searchParams;
   const { supabase, user } = await getCurrentUser();
   if (!user) redirect("/login");
 
@@ -55,6 +57,21 @@ export default async function SettingsPage({
     .maybeSingle();
   if (googleError) throw new Error("Could not load your Google Calendar connection.");
 
+  // 9.4 RLS: your own profile.
+  // (Read through a function: these columns aren't readable by co-members.)
+  const { data: profile, error: profileError } = await supabase.rpc("my_digest_settings").single();
+  if (profileError || !profile) throw new Error("Could not load your settings.");
+  const digestMessage =
+    digest === "saved"
+      ? "Weekly summary settings saved."
+      : digest === "invalid" || digest === "error"
+        ? "Couldn't save those settings. Please try again."
+        : null;
+  const hours = Array.from(
+    { length: DIGEST_HOUR_MAX - DIGEST_HOUR_MIN + 1 },
+    (_, i) => DIGEST_HOUR_MIN + i,
+  );
+
   const devices = (data ?? []).map((d) => ({
     id: d.id,
     endpoint: d.endpoint,
@@ -74,6 +91,59 @@ export default async function SettingsPage({
           setDeviceEnabled={setDeviceEnabled}
           removeDevice={removeDevice}
         />
+      </section>
+
+      <section className="flex flex-col gap-3">
+        <h2 className="text-lg font-semibold">Weekly summary</h2>
+        <p className="text-sm text-zinc-600 dark:text-zinc-400">
+          Once a week: what&apos;s due in the next 7 days that you haven&apos;t finished. Times are
+          in your timezone ({profile.timezone}).
+        </p>
+        {digestMessage && (
+          <p role="status" className="rounded-md bg-zinc-100 p-3 text-sm dark:bg-zinc-900">
+            {digestMessage}
+          </p>
+        )}
+        <form action={updateDigestSettings} className="flex flex-wrap items-end gap-3 text-sm">
+          <label className="flex items-center gap-2">
+            <input type="checkbox" name="enabled" defaultChecked={profile.digest_enabled} />
+            Send me a weekly summary
+          </label>
+          <label className="flex flex-col gap-1">
+            Day
+            <select
+              name="day"
+              defaultValue={profile.digest_day}
+              className="rounded-md border border-zinc-300 bg-transparent px-2 py-1.5 dark:border-zinc-700"
+            >
+              {DIGEST_DAYS.map((name, i) => (
+                <option key={name} value={i + 1}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="flex flex-col gap-1">
+            Time
+            <select
+              name="hour"
+              defaultValue={profile.digest_hour}
+              className="rounded-md border border-zinc-300 bg-transparent px-2 py-1.5 dark:border-zinc-700"
+            >
+              {hours.map((h) => (
+                <option key={h} value={h}>
+                  {hourLabel(h)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button
+            type="submit"
+            className="rounded-md bg-zinc-900 px-3 py-1.5 font-medium text-white hover:bg-zinc-700 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-300"
+          >
+            Save
+          </button>
+        </form>
       </section>
 
       <section className="flex flex-col gap-3">

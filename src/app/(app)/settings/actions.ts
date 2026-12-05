@@ -12,6 +12,7 @@ import { accessTokenFor } from "@/lib/google/sync";
 import { generateFeedToken } from "@/lib/ics/feed-token";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { deviceIdSchema, deviceToggleSchema } from "@/lib/notify/subscription";
+import { digestSettingsSchema } from "@/lib/validation/digest";
 
 /**
  * 7.4 Push on/off per device and removing a device. RLS limits both to your own devices
@@ -112,4 +113,30 @@ export async function syncGoogleCalendarNow(): Promise<void> {
   if (!user) redirect("/login");
   await requestGoogleCalendarSync([user.id]);
   redirect("/settings?calendar=syncing");
+}
+
+/**
+ * 9.4 Weekly digest settings. RLS + column grants: you can only change your own three
+ * digest columns. The hourly job picks it up from the next hour on.
+ */
+export async function updateDigestSettings(formData: FormData): Promise<void> {
+  const { supabase, user } = await getCurrentUser();
+  if (!user) redirect("/login");
+  const parsed = digestSettingsSchema.safeParse({
+    enabled: formData.get("enabled"),
+    day: formData.get("day"),
+    hour: formData.get("hour"),
+  });
+  if (!parsed.success) redirect("/settings?digest=invalid");
+
+  const { error } = await supabase
+    .from("profiles")
+    .update({
+      digest_enabled: parsed.data.enabled,
+      digest_day: parsed.data.day,
+      digest_hour: parsed.data.hour,
+    })
+    .eq("id", user.id);
+  revalidatePath("/settings");
+  redirect(`/settings?digest=${error ? "error" : "saved"}`);
 }
