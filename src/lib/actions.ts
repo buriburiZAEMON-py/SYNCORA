@@ -9,3 +9,8 @@ export const SIGNED_OUT = "Your session ended. Please log in again.";
 export function firstIssue(error: { issues: { message: string }[] }): string {
   return error.issues[0]?.message ?? "Please check the form and try again.";
 }
+
+/** The database refused a write because of a per-user rate limit (trigger, SQLSTATE P0429). */
+export function isRateLimited(error: { code?: string } | null | undefined): boolean {
+  return error?.code === "P0429";
+}

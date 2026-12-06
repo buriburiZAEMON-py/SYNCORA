@@ -215,6 +215,14 @@ export default async function EventPage({
           Only the event&apos;s creator and group admins can change this event.
         </p>
       )}
+      {errorKey === "rate_limited" && (
+        <p
+          role="alert"
+          className="rounded-2xl border border-amber-300/40 bg-amber-300/10 px-4 py-3 text-sm text-amber-100"
+        >
+          Too many changes in a short time. Please wait a few minutes and try again.
+        </p>
+      )}
       {myNudges.length > 0 && (
         <p
           role="status"

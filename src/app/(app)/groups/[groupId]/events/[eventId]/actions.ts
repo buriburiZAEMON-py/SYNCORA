@@ -3,7 +3,13 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
-import { type ActionResult, GENERIC_ERROR, SIGNED_OUT } from "@/lib/actions";
+import {
+  type ActionResult,
+  GENERIC_ERROR,
+  SIGNED_OUT,
+  isRateLimited,
+  RATE_LIMITED,
+} from "@/lib/actions";
 import { getCurrentUser } from "@/lib/auth/current-user";
 import { parseEventForm } from "@/lib/events/form";
 import { canManageEvent } from "@/lib/groups/permissions";
@@ -72,6 +78,7 @@ export async function updateEvent(
     ...(input.data.category ? { p_category: input.data.category } : {}),
     p_escalate: input.data.escalate,
   });
+  if (isRateLimited(error)) return { ok: false, message: RATE_LIMITED };
   if (error) return { ok: false, message: GENERIC_ERROR };
   if (!updated) return { ok: false, message: NOT_ALLOWED };
 
@@ -97,7 +104,12 @@ export async function deleteEvent(formData: FormData): Promise<void> {
   const { event, allowed } = await loadForManage(supabase, user.id, groupId, eventId);
   if (!event || !allowed) redirect(`/groups/${groupId}/events/${eventId}?error=forbidden`);
 
-  await supabase.from("events").delete().eq("id", eventId).eq("group_id", groupId);
+  const { error } = await supabase
+    .from("events")
+    .delete()
+    .eq("id", eventId)
+    .eq("group_id", groupId);
+  if (isRateLimited(error)) redirect(`/groups/${groupId}/events/${eventId}?error=rate_limited`);
   // Cancels its sleeping reminder runs (they would also find the event gone and do nothing).
   await notifyEventChanged(eventId, groupId);
 
@@ -121,12 +133,13 @@ export async function markDone(formData: FormData): Promise<void> {
   const { groupId, eventId } = ids.data;
 
   // RLS: only for yourself, only in your own groups. Pressing twice is harmless.
-  await supabase
+  const { error } = await supabase
     .from("completions")
     .upsert(
       { event_id: eventId, user_id: user.id },
       { onConflict: "event_id,user_id", ignoreDuplicates: true },
     );
+  if (isRateLimited(error)) redirect(`/groups/${groupId}/events/${eventId}?error=rate_limited`);
   // 8.3 Your Google Calendar shows it as done (tick, no more alerts).
   await requestGoogleCalendarSync([user.id]);
 
@@ -147,7 +160,12 @@ export async function undoDone(formData: FormData): Promise<void> {
   if (!ids.success) redirect("/groups");
   const { groupId, eventId } = ids.data;
 
-  await supabase.from("completions").delete().eq("event_id", eventId).eq("user_id", user.id);
+  const { error } = await supabase
+    .from("completions")
+    .delete()
+    .eq("event_id", eventId)
+    .eq("user_id", user.id);
+  if (isRateLimited(error)) redirect(`/groups/${groupId}/events/${eventId}?error=rate_limited`);
   await requestGoogleCalendarSync([user.id]);
 
   revalidatePath(`/groups/${groupId}`);
@@ -203,6 +221,7 @@ export async function assignMember(formData: FormData): Promise<void> {
   const { error } = await supabase
     .from("event_assignments")
     .insert({ event_id: eventId, user_id: userId, note });
+  if (isRateLimited(error)) redirect(`/groups/${groupId}/events/${eventId}?error=rate_limited`);
   if (error?.code === "23505") {
     await supabase
       .from("event_assignments")
@@ -230,7 +249,12 @@ export async function unassignMember(formData: FormData): Promise<void> {
   const { event, allowed } = await loadForManage(supabase, user.id, groupId, eventId);
   if (!event || !allowed) redirect(`/groups/${groupId}/events/${eventId}?error=forbidden`);
 
-  await supabase.from("event_assignments").delete().eq("event_id", eventId).eq("user_id", userId);
+  const { error } = await supabase
+    .from("event_assignments")
+    .delete()
+    .eq("event_id", eventId)
+    .eq("user_id", userId);
+  if (isRateLimited(error)) redirect(`/groups/${groupId}/events/${eventId}?error=rate_limited`);
 
   revalidatePath(`/groups/${groupId}/events/${eventId}`);
   redirect(`/groups/${groupId}/events/${eventId}`);

@@ -46,12 +46,20 @@ jobs:
           cache: npm
       - run: npm ci
       # Starts an EMPTY Postgres and applies every migration from scratch, proving the schema
-      # can be rebuilt from the repo alone. Uses the Supabase CLI version pinned in package-lock.json.
-      - name: Start a fresh database from migrations
-        run: npx supabase db start
+      # can be rebuilt from the repo alone, plus the Auth and REST API (10.2: the non-member
+      # test attacks through the public API). Uses the Supabase CLI pinned in package-lock.json.
+      - name: Start a fresh database from migrations, with Auth and the REST API
+        run: npx supabase start -x studio,postgres-meta,imgproxy,mailpit,edge-runtime,logflare,vector,supavisor,storage-api,realtime
+      # Local throwaway stack: its URL and demo keys exist only inside this CI run.
+      - name: Expose the local API URL and keys to the tests
+        run: |
+          npx supabase status -o env | sed 's/"//g' | grep -E '^(API_URL|PUBLISHABLE_KEY|SERVICE_ROLE_KEY)=' > local.env
+          while IFS='=' read -r name value; do echo "::add-mask::$value"; done < local.env
+          cat local.env >> "$GITHUB_ENV"
+          rm local.env
       - name: Run pgTAP tests (schema, signup switch, RLS, groups and invites)
         run: npx supabase test db
-      - name: Run integration tests (simultaneous invite joins)
+      - name: Run integration tests (simultaneous joins, reminder delivery, non-member API)
         run: npm run test:integration
       # 10.1: break the risky logic on purpose (timezones, joins, reminders, exactly-once,
       # permissions) and prove the tests above notice each break. Every change is undone.

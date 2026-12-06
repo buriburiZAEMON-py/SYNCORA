@@ -18,6 +18,23 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       {
+        // 10.2 security headers on everything (the page CSP with its nonce is set in
+        // src/proxy.ts). HSTS only in production: localhost is plain http.
+        source: "/:path*",
+        headers: [
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          { key: "X-Frame-Options", value: "DENY" },
+          {
+            key: "Permissions-Policy",
+            value: "camera=(), microphone=(), geolocation=(), browsing-topics=()",
+          },
+          ...(process.env.NODE_ENV === "production"
+            ? [{ key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" }]
+            : []),
+        ],
+      },
+      {
         // The service worker is always re-checked, so a fix reaches every device quickly.
         source: "/sw.js",
         headers: [

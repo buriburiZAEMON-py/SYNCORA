@@ -1,3 +1,5 @@
+import { headers } from "next/headers";
+
 import styles from "./app-portal.module.css";
 
 /**
@@ -12,10 +14,12 @@ const LEFT = ["S", "Y", "N"];
 const RIGHT = ["O", "R", "A"];
 
 /** The C letter portal shown when the app starts (look A, owner decision 2026-12-05). */
-export function AppPortal() {
+export async function AppPortal() {
+  // The page CSP only runs inline scripts that carry this request's nonce (src/proxy.ts).
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
   return (
     <>
-      <script dangerouslySetInnerHTML={{ __html: PORTAL_GATE }} />
+      <script nonce={nonce} dangerouslySetInnerHTML={{ __html: PORTAL_GATE }} />
       <div className={styles.portal} aria-hidden="true">
         <div className={`${styles.layer} ${styles.night}`}>
           <div className={`${styles.word} ${styles.windowWord}`}>
