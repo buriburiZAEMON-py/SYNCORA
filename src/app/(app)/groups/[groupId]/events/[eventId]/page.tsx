@@ -8,7 +8,8 @@ import { EventForm } from "@/components/events/event-form";
 import { EventUpdates, type EventUpdateView } from "@/components/events/event-updates";
 import { LiveGroupRefresh } from "@/components/live-group-refresh";
 import { MoreMenu, type MoreMenuItem } from "@/components/ui/more-menu";
-import { CloseSheetButton, Sheet } from "@/components/ui/sheet";
+import { Avatar } from "@/components/ui/avatar";
+import { CloseSheetButton, OpenSheetButton, Sheet } from "@/components/ui/sheet";
 import { getCurrentUser } from "@/lib/auth/current-user";
 import { buildStatus, NUDGE_MESSAGES } from "@/lib/events/status";
 import { isDueSoon } from "@/lib/events/due-soon";
@@ -188,249 +189,286 @@ export default async function EventPage({
   const dueSoon = !isPast && isDueSoon(event.deadline_at, nowIso);
   const ringLength = 2 * Math.PI * 40;
   const ringDone = status.total === 0 ? 0 : (status.doneCount / status.total) * ringLength;
+  // Up to 5 faces for the summary: people who are done first.
+  const whoFaces = [...status.rows].sort((a, b) => Number(b.done) - Number(a.done)).slice(0, 5);
   const reminderSummary = chosenRules.map((r) => formatOffset(r.offset_minutes)).join(" · ");
 
   return (
-    <section className="grid items-start gap-6 lg:grid-cols-[27.5rem_minmax(0,1fr)]">
+    <section className="flex flex-col gap-4">
       <LiveGroupRefresh groupId={event.group_id} />
+      <Link
+        href={`/groups/${event.group_id}`}
+        className="-my-2.5 inline-flex min-h-10 items-center self-start text-sm text-zinc-400 hover:text-white"
+      >
+        ‹ {event.groups?.name ?? "Group"}
+      </Link>
 
-      {/* Glass dock (owner pick D): the deadline card on the left, the updates on the right. */}
-      <div className="flex min-w-0 flex-col gap-4">
-        <Link
-          href={`/groups/${event.group_id}`}
-          className="-my-2.5 inline-flex min-h-10 items-center self-start text-sm text-zinc-400 hover:text-white"
-        >
-          ‹ {event.groups?.name ?? "Group"}
-        </Link>
-
-        <div className="panel relative rounded-[1.75rem] border-white/10! bg-[linear-gradient(160deg,rgb(255_79_163/0.14),rgb(255_255_255/0.03)_55%)]! p-6 sm:p-7">
-          <div className="flex items-center justify-between gap-3">
-            <p className="eyebrow text-zinc-300">
-              {[typeLabel, escalates ? "Escalating" : null].filter(Boolean).join(" · ") ||
-                "Deadline"}
-            </p>
-            {eventMenu.length > 0 && <MoreMenu label="Event options" items={eventMenu} />}
-          </div>
-          <h1 className="mt-2.5 text-[1.75rem] leading-tight font-bold tracking-tight break-words">
-            {event.title}
-          </h1>
-          <p className="mt-1.5 text-sm text-zinc-400">
-            {formatInZone(event.deadline_at, timezone)} · by{" "}
-            {event.creator?.display_name || "a former member"}
-          </p>
-
-          <div className="mt-6 flex items-center gap-5">
-            <svg
-              width="96"
-              height="96"
-              viewBox="0 0 96 96"
-              role="img"
-              aria-label={`${status.doneCount} of ${status.total} done`}
-              className="shrink-0"
-            >
-              <circle
-                cx="48"
-                cy="48"
-                r="40"
-                fill="none"
-                stroke="rgb(255 255 255 / 0.08)"
-                strokeWidth="8"
-              />
-              <circle
-                cx="48"
-                cy="48"
-                r="40"
-                fill="none"
-                stroke="#c6ff3d"
-                strokeWidth="8"
-                strokeLinecap="round"
-                strokeDasharray={`${ringDone} ${ringLength}`}
-                transform="rotate(-90 48 48)"
-              />
-              <text x="48" y="54" textAnchor="middle" fill="#f4f4f5" fontSize="18" fontWeight="600">
-                {status.doneCount}/{status.total}
-              </text>
-            </svg>
-            <div className="min-w-0">
-              <p className="eyebrow text-zinc-400">Time left</p>
-              <p
-                className={`mt-1 text-[1.9rem] leading-tight font-semibold ${dueSoon ? "text-spray" : "text-white"}`}
-              >
-                <Countdown deadline={event.deadline_at} nowIso={nowIso} accentSeconds={!isPast} />
+      {/* Glass dock (owner pick D): the event card on the left, the updates on the right;
+          both columns start on the same line. */}
+      <div className="grid items-start gap-6 lg:grid-cols-[27.5rem_minmax(0,1fr)]">
+        <div className="flex min-w-0 flex-col gap-4">
+          <div className="panel relative rounded-[1.75rem] border-white/10! bg-[linear-gradient(160deg,rgb(255_79_163/0.14),rgb(255_255_255/0.03)_55%)]! p-6 sm:p-7">
+            <div className="flex items-center justify-between gap-3">
+              <p className="eyebrow text-zinc-300">
+                {[typeLabel, escalates ? "Escalating" : null].filter(Boolean).join(" · ") ||
+                  "Event"}
               </p>
-              <a
-                href="#who"
-                className="mt-1 inline-block text-[13px] text-zinc-300 hover:text-white"
+              {eventMenu.length > 0 && <MoreMenu label="Event options" items={eventMenu} />}
+            </div>
+            <h1 className="mt-2.5 text-[1.75rem] leading-tight font-bold tracking-tight break-words">
+              {event.title}
+            </h1>
+            <p className="mt-1.5 text-sm text-zinc-400">
+              {formatInZone(event.deadline_at, timezone)} · by{" "}
+              {event.creator?.display_name || "a former member"}
+            </p>
+
+            <div className="mt-6 flex items-center gap-5">
+              <svg
+                width="96"
+                height="96"
+                viewBox="0 0 96 96"
+                role="img"
+                aria-label={`${status.doneCount} of ${status.total} done`}
+                className="shrink-0"
               >
-                See who&apos;s done ›
-              </a>
+                <circle
+                  cx="48"
+                  cy="48"
+                  r="40"
+                  fill="none"
+                  stroke="rgb(255 255 255 / 0.08)"
+                  strokeWidth="8"
+                />
+                <circle
+                  cx="48"
+                  cy="48"
+                  r="40"
+                  fill="none"
+                  stroke="#c6ff3d"
+                  strokeWidth="8"
+                  strokeLinecap="round"
+                  strokeDasharray={`${ringDone} ${ringLength}`}
+                  transform="rotate(-90 48 48)"
+                />
+                <text
+                  x="48"
+                  y="54"
+                  textAnchor="middle"
+                  fill="#f4f4f5"
+                  fontSize="18"
+                  fontWeight="600"
+                >
+                  {status.doneCount}/{status.total}
+                </text>
+              </svg>
+              <div className="min-w-0">
+                <p className="eyebrow text-zinc-400">Time left</p>
+                <p
+                  className={`mt-1 text-[1.9rem] leading-tight font-semibold ${dueSoon ? "text-spray" : "text-white"}`}
+                >
+                  <Countdown deadline={event.deadline_at} nowIso={nowIso} accentSeconds={!isPast} />
+                </p>
+                <OpenSheetButton
+                  target="who-done"
+                  className="mt-1 inline-flex min-h-6 items-center text-[13px] text-zinc-300 hover:text-white"
+                >
+                  See who&apos;s done ›
+                </OpenSheetButton>
+              </div>
             </div>
-          </div>
 
-          {event.description && (
-            <p className="mt-5 text-sm whitespace-pre-wrap text-zinc-300">{event.description}</p>
-          )}
+            {event.description && (
+              <p className="mt-5 text-sm whitespace-pre-wrap text-zinc-300">{event.description}</p>
+            )}
 
-          {status.rows.some((r) => r.userId === user.id) && (
-            <div className="mt-6">
-              <MarkDoneButton
-                groupId={event.group_id}
-                eventId={event.id}
-                done={meDone}
-                markDone={markDone}
-                undoDone={undoDone}
-              />
-            </div>
-          )}
+            {status.rows.some((r) => r.userId === user.id) && (
+              <div className="mt-6">
+                <MarkDoneButton
+                  groupId={event.group_id}
+                  eventId={event.id}
+                  done={meDone}
+                  markDone={markDone}
+                  undoDone={undoDone}
+                />
+              </div>
+            )}
 
-          <div className="mt-4 flex flex-wrap items-start justify-between gap-x-4 gap-y-2 text-[13px] text-zinc-400">
-            {mySnooze ? (
-              <form action={cancelSnooze} className="flex flex-wrap items-center gap-2">
-                <input type="hidden" name="groupId" value={event.group_id} />
-                <input type="hidden" name="eventId" value={event.id} />
-                <span>Snoozed until {formatInZone(mySnooze.until, timezone)}</span>
-                <button type="submit" className="min-h-9 text-zinc-200 underline">
-                  Cancel snooze
-                </button>
-              </form>
-            ) : snoozeChoices.length > 0 ? (
-              <details className="group">
-                <summary className="flex min-h-9 cursor-pointer list-none items-center text-zinc-200 [&::-webkit-details-marker]:hidden">
-                  Snooze my reminders
-                </summary>
-                <form action={snoozeReminders} className="mt-1 flex flex-wrap gap-2">
+            <div className="mt-4 flex flex-wrap items-start justify-between gap-x-4 gap-y-2 text-[13px] text-zinc-400">
+              {mySnooze ? (
+                <form action={cancelSnooze} className="flex flex-wrap items-center gap-2">
                   <input type="hidden" name="groupId" value={event.group_id} />
                   <input type="hidden" name="eventId" value={event.id} />
-                  {snoozeChoices.map((c) => (
-                    <button
-                      key={c.option}
-                      type="submit"
-                      name="option"
-                      value={c.option}
-                      className="btn min-h-9 bg-black/20 px-3 text-xs"
-                    >
-                      {c.label}
-                    </button>
-                  ))}
+                  <span>Snoozed until {formatInZone(mySnooze.until, timezone)}</span>
+                  <button type="submit" className="min-h-9 text-zinc-200 underline">
+                    Cancel snooze
+                  </button>
                 </form>
-              </details>
-            ) : (
-              <span />
-            )}
-            <details className="text-right">
-              <summary className="flex min-h-9 cursor-pointer list-none items-center justify-end [&::-webkit-details-marker]:hidden">
-                {rules.length === 0
-                  ? "No reminders"
-                  : `Reminders: ${reminderSummary || "escalating"}`}
-              </summary>
-              <ul className="mt-1 flex flex-col gap-1 text-left">
-                {rules.map((r) => {
-                  const at = reminderTime(event.deadline_at, r.offset_minutes, now);
-                  return (
-                    <li
-                      key={r.offset_minutes}
-                      className={`flex justify-between gap-3 ${at.passed ? "text-zinc-500" : "text-zinc-300"}`}
-                    >
-                      <span>
-                        {formatOffset(r.offset_minutes)}
-                        {r.escalation_level > 0 && (
-                          <span className="ml-1.5 font-semibold text-spray">
-                            {r.escalation_level >= 2 ? "urgent" : "escalation"}
-                          </span>
-                        )}
-                      </span>
-                      <span>{at.passed ? "passed" : formatInZone(at.iso, timezone)}</span>
-                    </li>
-                  );
-                })}
-              </ul>
-              {escalates && (
-                <p className="mt-1.5 text-left text-xs">
-                  Escalation reminders only go to people who haven&apos;t marked it done.
-                </p>
+              ) : snoozeChoices.length > 0 ? (
+                <details className="group">
+                  <summary className="flex min-h-9 cursor-pointer list-none items-center text-zinc-200 [&::-webkit-details-marker]:hidden">
+                    Snooze my reminders
+                  </summary>
+                  <form action={snoozeReminders} className="mt-1 flex flex-wrap gap-2">
+                    <input type="hidden" name="groupId" value={event.group_id} />
+                    <input type="hidden" name="eventId" value={event.id} />
+                    {snoozeChoices.map((c) => (
+                      <button
+                        key={c.option}
+                        type="submit"
+                        name="option"
+                        value={c.option}
+                        className="btn min-h-9 bg-black/20 px-3 text-xs"
+                      >
+                        {c.label}
+                      </button>
+                    ))}
+                  </form>
+                </details>
+              ) : (
+                <span />
               )}
-            </details>
+              <details className="text-right">
+                <summary className="flex min-h-9 cursor-pointer list-none items-center justify-end [&::-webkit-details-marker]:hidden">
+                  {rules.length === 0
+                    ? "No reminders"
+                    : `Reminders: ${reminderSummary || "escalating"}`}
+                </summary>
+                <ul className="mt-1 flex flex-col gap-1 text-left">
+                  {rules.map((r) => {
+                    const at = reminderTime(event.deadline_at, r.offset_minutes, now);
+                    return (
+                      <li
+                        key={r.offset_minutes}
+                        className={`flex justify-between gap-3 ${at.passed ? "text-zinc-500" : "text-zinc-300"}`}
+                      >
+                        <span>
+                          {formatOffset(r.offset_minutes)}
+                          {r.escalation_level > 0 && (
+                            <span className="ml-1.5 font-semibold text-spray">
+                              {r.escalation_level >= 2 ? "urgent" : "escalation"}
+                            </span>
+                          )}
+                        </span>
+                        <span>{at.passed ? "passed" : formatInZone(at.iso, timezone)}</span>
+                      </li>
+                    );
+                  })}
+                </ul>
+                {escalates && (
+                  <p className="mt-1.5 text-left text-xs">
+                    Escalation reminders only go to people who haven&apos;t marked it done.
+                  </p>
+                )}
+              </details>
+            </div>
+          </div>
+
+          {/* Who's done: a short summary; the full list (nudge, assign) opens in a sheet. */}
+          <div id="who" className="panel flex items-center justify-between gap-4 px-5 py-4">
+            <div className="flex min-w-0 items-center gap-3.5">
+              <div className="flex shrink-0">
+                {whoFaces.map((r, i) => (
+                  <span
+                    key={r.userId}
+                    className={`rounded-full border-2 border-[#16161b] ${i > 0 ? "-ml-2.5" : ""} ${r.done ? "shadow-[0_0_0_2px_#c6ff3d]" : "opacity-70"}`}
+                  >
+                    <Avatar kind={avatarFor(r.userId, avatarKeys.get(r.userId))} size={32} />
+                  </span>
+                ))}
+              </div>
+              <div className="min-w-0">
+                <p className="eyebrow">Who&apos;s done</p>
+                <p className="mt-0.5 text-sm font-semibold tabular-nums">
+                  <span className="text-accent">{status.doneCount}</span> of {status.total} done
+                </p>
+              </div>
+            </div>
+            <OpenSheetButton target="who-done" className="btn min-h-10 shrink-0 px-4 text-sm">
+              View
+            </OpenSheetButton>
+          </div>
+          <p className="px-1 text-xs text-zinc-500">
+            Updated {formatRelative(event.updated_at)} · times in {timezone}
+          </p>
+        </div>
+
+        <div className="flex min-w-0 flex-col gap-4">
+          {errorKey === "forbidden" && (
+            <p
+              role="alert"
+              className="rounded-2xl border border-amber-300/40 bg-amber-300/10 px-4 py-3 text-sm text-amber-100"
+            >
+              Only the event&apos;s creator and group admins can change this event.
+            </p>
+          )}
+          {myNudges.length > 0 && (
+            <p
+              role="status"
+              className="flex flex-wrap items-center gap-2.5 rounded-2xl border border-spray/40 bg-spray/14 px-4 py-3 text-[15px]"
+            >
+              <span className="font-marker text-[#ff8cc4]">psst!</span>
+              {myNudges[0]?.sender?.display_name || "Someone"} nudged you{" "}
+              {formatRelative(myNudges[0]?.created_at ?? nowIso)}. Mark it done when you&apos;ve
+              finished.
+            </p>
+          )}
+          {(nudgeMessage || snoozeMessage) && (
+            <p
+              role="status"
+              className="rounded-2xl border border-accent/30 bg-accent/10 px-4 py-3 text-sm"
+            >
+              {nudgeMessage ?? snoozeMessage}
+            </p>
+          )}
+
+          <div className="panel rounded-[1.75rem] p-5 sm:p-6">
+            {isPast ? (
+              <p className="text-sm text-zinc-400">
+                This event is over, so its updates have been removed.
+              </p>
+            ) : (
+              <EventUpdates
+                groupId={event.group_id}
+                eventId={event.id}
+                meId={user.id}
+                myRole={role}
+                roles={roles}
+                avatars={(id) => avatarFor(id, avatarKeys.get(id))}
+                updates={updateViews}
+                message={updateMessage}
+                actions={{
+                  postUpdate,
+                  editUpdate,
+                  deleteUpdate,
+                  replyToUpdate,
+                  editReply,
+                  deleteReply,
+                  reactToUpdate,
+                  reactToReply,
+                }}
+              />
+            )}
           </div>
         </div>
-
-        <div id="who" className="panel scroll-mt-6 p-5 sm:p-6">
-          <StatusPanel
-            groupId={event.group_id}
-            eventId={event.id}
-            meId={user.id}
-            rows={status.rows}
-            avatars={Object.fromEntries(
-              status.rows.map((r) => [r.userId, avatarFor(r.userId, avatarKeys.get(r.userId))]),
-            )}
-            doneCount={status.doneCount}
-            total={status.total}
-            canManage={canManage}
-            isPast={isPast}
-          />
-        </div>
-        <p className="px-1 text-xs text-zinc-500">
-          Updated {formatRelative(event.updated_at)} · times in {timezone}
-        </p>
       </div>
 
-      <div className="flex min-w-0 flex-col gap-4 lg:pt-10">
-        {errorKey === "forbidden" && (
-          <p
-            role="alert"
-            className="rounded-2xl border border-amber-300/40 bg-amber-300/10 px-4 py-3 text-sm text-amber-100"
-          >
-            Only the event&apos;s creator and group admins can change this event.
-          </p>
-        )}
-        {myNudges.length > 0 && (
-          <p
-            role="status"
-            className="flex flex-wrap items-center gap-2.5 rounded-2xl border border-spray/40 bg-spray/14 px-4 py-3 text-[15px]"
-          >
-            <span className="font-marker text-[#ff8cc4]">psst!</span>
-            {myNudges[0]?.sender?.display_name || "Someone"} nudged you{" "}
-            {formatRelative(myNudges[0]?.created_at ?? nowIso)}. Mark it done when you&apos;ve
-            finished.
-          </p>
-        )}
-        {(nudgeMessage || snoozeMessage) && (
-          <p
-            role="status"
-            className="rounded-2xl border border-accent/30 bg-accent/10 px-4 py-3 text-sm"
-          >
-            {nudgeMessage ?? snoozeMessage}
-          </p>
-        )}
-
-        <div className="panel rounded-[1.75rem] p-5 sm:p-6">
-          {isPast ? (
-            <p className="text-sm text-zinc-400">
-              This event is over, so its updates have been removed.
-            </p>
-          ) : (
-            <EventUpdates
-              groupId={event.group_id}
-              eventId={event.id}
-              meId={user.id}
-              myRole={role}
-              roles={roles}
-              avatars={(id) => avatarFor(id, avatarKeys.get(id))}
-              updates={updateViews}
-              message={updateMessage}
-              actions={{
-                postUpdate,
-                editUpdate,
-                deleteUpdate,
-                replyToUpdate,
-                editReply,
-                deleteReply,
-                reactToUpdate,
-                reactToReply,
-              }}
-            />
+      <Sheet id="who-done" title="Who's done">
+        <StatusPanel
+          groupId={event.group_id}
+          eventId={event.id}
+          meId={user.id}
+          rows={status.rows}
+          avatars={Object.fromEntries(
+            status.rows.map((r) => [r.userId, avatarFor(r.userId, avatarKeys.get(r.userId))]),
           )}
-        </div>
-      </div>
+          doneCount={status.doneCount}
+          total={status.total}
+          canManage={canManage}
+          isPast={isPast}
+          inSheet
+        />
+      </Sheet>
 
       {canManage && (
         <>

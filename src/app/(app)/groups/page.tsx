@@ -65,8 +65,8 @@ export default async function GroupsPage() {
 
   if (groups.length === 0) {
     return (
-      <section className="mx-auto flex max-w-4xl flex-col items-center pt-4 text-center sm:pt-10">
-        {firstName && <p className="font-marker text-2xl text-accent">welcome, {firstName}!</p>}
+      <section className="mx-auto flex min-h-[calc(100dvh-13rem)] max-w-4xl flex-col items-center justify-center text-center">
+        {firstName && <p className="font-marker text-2xl text-spray">welcome, {firstName}!</p>}
         <h1 className="mt-3 text-4xl leading-[1.1] font-bold tracking-tight sm:text-6xl">
           Your crew, your deadlines,
           <br className="max-sm:hidden" /> always in <span className="text-spray">SYNC</span>
@@ -126,9 +126,7 @@ export default async function GroupsPage() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           {firstName && (
-            <p className="origin-left -rotate-2 font-marker text-xl text-accent">
-              hey {firstName}!
-            </p>
+            <p className="origin-left -rotate-2 font-marker text-xl text-spray">hey {firstName}!</p>
           )}
           <h1 className="mt-1 text-4xl font-bold tracking-tight sm:text-[2.5rem]">Your groups</h1>
         </div>
@@ -168,7 +166,7 @@ export default async function GroupsPage() {
                 <span className="flex-1" />
                 {!next ? (
                   <>
-                    <span className="mt-6 text-sm text-zinc-400">No deadlines yet</span>
+                    <span className="mt-6 text-sm text-zinc-400">No events yet</span>
                     <span className="mt-1 text-[13px] text-zinc-500">
                       {g.memberCount === 1 ? "Just you so far" : members}
                     </span>

@@ -217,7 +217,8 @@ export function EventUpdates({
           </p>
         </div>
       ) : (
-        <ol className="flex flex-col gap-6">
+        // Long threads scroll inside the box instead of stretching the page.
+        <ol className="-mr-2 flex max-h-[21rem] flex-col gap-6 overflow-y-auto overscroll-contain pr-2">
           {updates.map((u, index) => {
             const counts = new Map<string, number>();
             for (const r of u.reactions) counts.set(r.reaction, (counts.get(r.reaction) ?? 0) + 1);
@@ -445,7 +446,7 @@ export function EventUpdates({
         </ol>
       )}
       <p className="text-xs text-zinc-500">
-        Right-click or long-press a message to edit, delete or react to a reply.
+        Right-click a message to edit, delete or react to a reply.
       </p>
     </section>
   );

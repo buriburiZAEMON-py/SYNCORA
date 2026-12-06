@@ -180,13 +180,13 @@ export default async function GroupPage({ params, searchParams }: PageProps<"/gr
               {group.name}
             </h1>
             <p className="mt-1 text-sm text-zinc-400">
-              {upcomingCount} {upcomingCount === 1 ? "deadline" : "deadlines"} · {members.length}{" "}
+              {upcomingCount} {upcomingCount === 1 ? "event" : "events"} · {members.length}{" "}
               {members.length === 1 ? "member" : "members"}
             </p>
           </div>
           <div className="flex items-center gap-2">
             <OpenSheetButton target="new-event" className="btn btn-primary px-6">
-              New deadline
+              New event
             </OpenSheetButton>
             <MoreMenu label="Group options" items={menu} />
           </div>
@@ -203,7 +203,7 @@ export default async function GroupPage({ params, searchParams }: PageProps<"/gr
         )}
 
         {spotlight ? (
-          <ol aria-label="Deadlines" className="relative mt-8 flex flex-col gap-3.5 pl-7">
+          <ol aria-label="Events" className="relative mt-8 flex flex-col gap-3.5 pl-7">
             <span
               aria-hidden="true"
               className="absolute top-3 bottom-3 left-[7px] w-0.5 bg-[linear-gradient(#ff4fa3,rgb(255_255_255/0.08)_30%)]"
@@ -277,12 +277,12 @@ export default async function GroupPage({ params, searchParams }: PageProps<"/gr
           </ol>
         ) : (
           <div className="panel mt-8 flex flex-col items-start gap-4 p-7">
-            <p className="text-xl font-semibold">Add your first deadline</p>
+            <p className="text-xl font-semibold">Add your first event</p>
             <p className="-mt-2 text-zinc-400">
               Everyone gets reminded until they mark it as done.
             </p>
             <OpenSheetButton target="new-event" className="btn btn-primary px-6">
-              Add a deadline
+              Add an event
             </OpenSheetButton>
           </div>
         )}

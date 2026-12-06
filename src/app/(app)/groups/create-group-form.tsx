@@ -28,7 +28,9 @@ export function CreateGroupForm() {
         />
       </label>
       <label className="flex flex-col gap-1.5 text-sm text-zinc-300">
-        Description <span className="text-zinc-400">(optional)</span>
+        <span>
+          Description <span className="text-zinc-400">(optional)</span>
+        </span>
         <textarea name="description" maxLength={500} rows={2} className={inputClass} />
       </label>
       {state && !state.ok && (

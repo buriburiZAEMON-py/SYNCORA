@@ -39,10 +39,10 @@ export function Sheet({
       onClick={(e) => {
         if (e.target === e.currentTarget) e.currentTarget.close();
       }}
-      className={`m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] overflow-hidden rounded-[2rem] border border-white/10 bg-[rgb(22_22_28/0.88)] p-0 text-zinc-100 shadow-[0_40px_120px_rgb(0_0_0/0.55)] backdrop-blur-2xl backdrop:bg-[#060608]/70 backdrop:backdrop-blur-sm max-sm:mb-0 max-sm:max-h-[90dvh] max-sm:w-full max-sm:max-w-none max-sm:rounded-b-none ${wide ? "max-w-xl" : "max-w-md"}`}
+      className={`m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] overflow-hidden rounded-[2rem] border border-white/10 bg-[rgb(22_22_28/0.88)] p-0 text-left text-zinc-100 shadow-[0_40px_120px_rgb(0_0_0/0.55)] backdrop-blur-2xl backdrop:bg-[#060608]/70 backdrop:backdrop-blur-sm max-sm:mb-0 max-sm:max-h-[90dvh] max-sm:w-full max-sm:max-w-none max-sm:rounded-b-none ${wide ? "max-w-xl" : "max-w-md"}`}
     >
       {/* Scrolls inside the rounded panel with a thin, quiet scrollbar (kept clear of the corners). */}
-      <div className="sheet-scroll my-5 flex max-h-[calc(100dvh-4.5rem)] flex-col gap-4 overflow-y-auto overscroll-contain px-6 pt-1 pb-2 max-sm:max-h-[calc(90dvh-2.5rem)] sm:my-6 sm:max-h-[calc(100dvh-5rem)] sm:px-8 sm:pt-2">
+      <div className="my-5 flex max-h-[calc(100dvh-4.5rem)] flex-col gap-4 overflow-y-auto overscroll-contain px-6 pt-1 pb-2 max-sm:max-h-[calc(90dvh-2.5rem)] sm:my-6 sm:max-h-[calc(100dvh-5rem)] sm:px-8 sm:pt-2">
         <div className="flex items-start justify-between gap-3">
           <h2 id={titleId} className="text-2xl font-bold tracking-tight break-words">
             {title}

@@ -74,9 +74,11 @@ export function EventForm({
       {eventId && <input type="hidden" name="eventId" value={eventId} />}
 
       <label className="flex flex-col gap-1.5 text-sm text-zinc-300">
-        Type{" "}
-        <span className="text-zinc-400">
-          (optional{applyTemplates ? ", fills in suggested reminders" : ""})
+        <span>
+          Type{" "}
+          <span className="text-zinc-400">
+            (optional{applyTemplates ? ", fills in suggested reminders" : ""})
+          </span>
         </span>
         <select
           name="category"
@@ -119,7 +121,9 @@ export function EventForm({
         />
       </label>
       <label className="flex flex-col gap-1.5 text-sm text-zinc-300">
-        Description <span className="text-zinc-400">(optional)</span>
+        <span>
+          Description <span className="text-zinc-400">(optional)</span>
+        </span>
         <textarea
           name="description"
           maxLength={2000}
