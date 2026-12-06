@@ -7,6 +7,7 @@ import { Countdown } from "@/components/events/countdown";
 import { EventForm } from "@/components/events/event-form";
 import { EventUpdates, type EventUpdateView } from "@/components/events/event-updates";
 import { LiveGroupRefresh } from "@/components/live-group-refresh";
+import { SenderScene } from "@/components/events/sender-scene";
 import { MoreMenu, type MoreMenuItem } from "@/components/ui/more-menu";
 import { Avatar } from "@/components/ui/avatar";
 import { CloseSheetButton, OpenSheetButton, Sheet } from "@/components/ui/sheet";
@@ -358,6 +359,7 @@ export default async function EventPage({
           <p className="px-1 text-xs text-zinc-500">
             Updated {formatRelative(event.updated_at)} · times in {timezone}
           </p>
+          <SenderScene className="hidden lg:block" />
         </div>
 
         <div className="flex min-w-0 flex-col gap-4">
