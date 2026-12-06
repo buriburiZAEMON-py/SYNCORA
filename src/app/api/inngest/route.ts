@@ -7,6 +7,7 @@ import { reminderFunctions } from "@/inngest/functions/reminders";
 import { deliverSnoozedReminder } from "@/inngest/functions/snooze";
 import { digestFunctions } from "@/inngest/functions/weekly-digest";
 import { eventUpdateFunctions } from "@/inngest/functions/event-updates";
+import { monitoringFunctions } from "@/inngest/functions/monitoring";
 
 /**
  * The single Inngest endpoint (rules.md §11). Inngest calls it to run functions at their
@@ -22,5 +23,6 @@ export const { GET, POST, PUT } = serve({
     deliverSnoozedReminder,
     ...digestFunctions,
     ...eventUpdateFunctions,
+    ...monitoringFunctions,
   ],
 });

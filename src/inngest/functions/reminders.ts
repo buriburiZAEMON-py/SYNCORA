@@ -1,7 +1,8 @@
 import { cron } from "inngest";
 
 import { eventChanged, inngest, reminderDue, reminderDueData } from "@/inngest/client";
-import { sendReminderPushes } from "@/lib/notify/push";
+import { logEvent } from "@/lib/monitoring/log";
+import { sendReminderPushes, type PushStepResult } from "@/lib/notify/push";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 /**
@@ -16,10 +17,21 @@ import { createAdminClient } from "@/lib/supabase/admin";
  * for a reminder more than 25 days away. Planning is find -> start runs -> mark: a crash in
  * between can only cause a duplicate run, which delivers nothing extra (exactly-once).
  * Step results hold ids, times and counts only; never titles or names.
+ *
+ * 10.3 Every step of every reminder is written to reminder_log (scheduled, delivered or
+ * skipped, push, failed, with the attempt number) by the database functions, so a reminder
+ * that failed before it reached anyone is still visible. Final failures also go to Sentry
+ * (report-function-failure).
  */
+
+/** Reminder log lines are kept this long (pruned by the daily planner). */
+export const REMINDER_LOG_KEEP_DAYS = 30;
 
 /** Reminders further away than this are left for the daily planner. */
 export const PLANNING_HORIZON_SECONDS = 25 * 24 * 60 * 60;
+
+/** Inngest retries a delivery this many times before giving up (5 tries in total). */
+const DELIVERY_RETRIES = 4;
 
 type Slot = { event_id: string; rule_id: string; send_at: string };
 
@@ -57,6 +69,7 @@ export const planEventReminders = inngest.createFunction(
     if (slots.length === 0) return { scheduled: 0 };
     await step.sendEvent("start-reminder-runs", toDueEvents(slots));
     await step.run("mark-scheduled", () => markScheduled(slots));
+    logEvent("info", "reminders scheduled", { eventId: event.data.eventId, count: slots.length });
     return { scheduled: slots.length };
   },
 );
@@ -65,11 +78,19 @@ export const planEventReminders = inngest.createFunction(
 export const planUpcomingReminders = inngest.createFunction(
   { id: "plan-upcoming-reminders", triggers: [cron("TZ=UTC 15 3 * * *")], retries: 4 },
   async ({ step }) => {
+    const pruned = await step.run("prune-reminder-log", async () => {
+      const { data, error } = await createAdminClient().rpc("prune_reminder_log", {
+        p_keep_days: REMINDER_LOG_KEEP_DAYS,
+      });
+      if (error) throw new Error(`prune_reminder_log failed (${error.code})`);
+      return data ?? 0;
+    });
     const slots = await step.run("find-due-reminders", () => dueSlots(null));
-    if (slots.length === 0) return { scheduled: 0 };
+    if (slots.length === 0) return { scheduled: 0, pruned };
     await step.sendEvent("start-reminder-runs", toDueEvents(slots));
     await step.run("mark-scheduled", () => markScheduled(slots));
-    return { scheduled: slots.length };
+    logEvent("info", "daily reminder planning", { count: slots.length, pruned });
+    return { scheduled: slots.length, pruned };
   },
 );
 
@@ -80,28 +101,45 @@ export const deliverReminder = inngest.createFunction(
   {
     id: "deliver-reminder",
     triggers: [reminderDue],
-    retries: 4,
+    retries: DELIVERY_RETRIES,
     // Any change to the event cancels its sleeping runs (they are planned again).
     cancelOn: [{ event: eventChanged, if: "async.data.eventId == event.data.eventId" }],
-    onFailure: async ({ event }) => {
-      // All retries used up: record it on the reminder rows (no personal content).
+    onFailure: async ({ event, error }) => {
+      // All retries used up: mark the reminder rows failed and ALWAYS write a log line, even
+      // when delivery never got as far as creating rows. Error text = codes and counts only.
       const original = reminderDueData.safeParse(event.data.event.data);
       if (!original.success) return;
-      await createAdminClient().rpc("fail_reminder_slot", {
+      const { error: rpcError } = await createAdminClient().rpc("fail_reminder_slot_logged", {
+        p_event_id: original.data.eventId,
         p_rule_id: original.data.ruleId,
         p_send_at: original.data.sendAt,
-        p_error: "delivery failed after retries",
+        p_attempts: DELIVERY_RETRIES + 1,
+        p_error: `failed after retries: ${error.message}`.slice(0, 200),
       });
+      logEvent("error", "reminder failed", {
+        eventId: original.data.eventId,
+        ruleId: original.data.ruleId,
+        sendAt: original.data.sendAt,
+        recorded: !rpcError,
+      });
+      if (rpcError) throw new Error(`fail_reminder_slot_logged failed (${rpcError.code})`);
     },
   },
-  async ({ event, step }) => {
+  async ({ event, step, attempt }) => {
     await step.sleepUntil("wait-until-send-time", event.data.sendAt);
+    const ids = {
+      eventId: event.data.eventId,
+      ruleId: event.data.ruleId,
+      sendAt: event.data.sendAt,
+    };
 
     const delivered = await step.run("deliver", async () => {
-      const { data, error } = await createAdminClient().rpc("deliver_reminder_slot", {
+      // Delivery and its reminder_log line in one database transaction.
+      const { data, error } = await createAdminClient().rpc("deliver_reminder_slot_logged", {
         p_event_id: event.data.eventId,
         p_rule_id: event.data.ruleId,
         p_send_at: event.data.sendAt,
+        p_attempt: attempt + 1,
       });
       if (error) throw new Error(`deliver_reminder_slot failed (${error.code})`);
       const row = data?.[0];
@@ -111,15 +149,52 @@ export const deliverReminder = inngest.createFunction(
         skipped: row?.skipped ?? 0,
       };
     });
+    logEvent("info", "reminder delivery", { ...ids, attempt: attempt + 1, ...delivered });
     if (delivered.status !== "delivered") return delivered;
 
     // 7.3 Then the push to everyone who got it in-app and has push on (re-checked inside).
     // A separate step: a push failure retries only the pushes, never the in-app delivery.
-    const push = await step.run("send-push", () =>
-      sendReminderPushes(event.data.ruleId, event.data.sendAt),
-    );
+    const push = await step.run("send-push", async () => {
+      let result: PushStepResult;
+      try {
+        result = await sendReminderPushes(event.data.ruleId, event.data.sendAt);
+      } catch (err) {
+        // A try that will be retried: log it (reason = HTTP status / error code only).
+        await logPush(ids, attempt + 1, 0, 0, err instanceof Error ? err.message : "push failed");
+        throw err;
+      }
+      await logPush(ids, attempt + 1, result.sent, result.expired, null);
+      return result;
+    });
     return { ...delivered, push };
   },
 );
+
+/** One push try in reminder_log. Never fails the step itself (the log is best effort here). */
+async function logPush(
+  ids: { eventId: string; ruleId: string; sendAt: string },
+  attempt: number,
+  sent: number,
+  noDevice: number,
+  detail: string | null,
+) {
+  const { error } = await createAdminClient().rpc("log_reminder_push", {
+    p_event_id: ids.eventId,
+    p_rule_id: ids.ruleId,
+    p_send_at: ids.sendAt,
+    p_attempt: attempt,
+    p_sent: sent,
+    p_no_device: noDevice,
+    p_detail: detail as string,
+  });
+  logEvent(detail ? "warn" : "info", "reminder push", {
+    ...ids,
+    attempt,
+    sent,
+    noDevice,
+    detail,
+    logged: !error,
+  });
+}
 
 export const reminderFunctions = [planEventReminders, planUpcomingReminders, deliverReminder];

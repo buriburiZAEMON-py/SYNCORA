@@ -517,6 +517,20 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"reminder_log": {
+                  Row: {
+                    "attempt": number,"detail": string | null,"event_id": string | null,"id": string,"logged_at": string,"rule_id": string,"send_at": string,"sent": number,"skipped": number,"stage": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "attempt"?: number,"detail"?: string | null,"event_id"?: string | null,"id"?: string,"logged_at"?: string,"rule_id": string,"send_at": string,"sent"?: number,"skipped"?: number,"stage": string
+                  }
+                  Update: {
+                    "attempt"?: number,"detail"?: string | null,"event_id"?: string | null,"id"?: string,"logged_at"?: string,"rule_id"?: string,"send_at"?: string,"sent"?: number,"skipped"?: number,"stage"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"reminder_rules": {
                   Row: {
                     "created_at": string,"escalation_level": number,"event_id": string,"id": string,"offset_minutes": number,"scheduled_send_at": string | null
@@ -664,6 +678,11 @@ isOneToOne: false
               "delivered": number,"skipped": number,"status": string
             }[]
                            },
+"deliver_reminder_slot_logged":
+{ Args: { "p_attempt": number,"p_event_id": string,"p_rule_id": string,"p_send_at": string }; Returns: {
+              "delivered": number,"skipped": number,"status": string
+            }[]
+                           },
 "deliver_snoozed_reminder":
 { Args: { "p_event_id": string,"p_until": string,"p_user_id": string }; Returns: {
               "notification_id": string,"status": string
@@ -709,6 +728,9 @@ isOneToOne: false
                            },
 "fail_reminder_slot":
 { Args: { "p_error": string,"p_rule_id": string,"p_send_at": string }; Returns: number
+                           },
+"fail_reminder_slot_logged":
+{ Args: { "p_attempts": number,"p_error": string,"p_event_id": string,"p_rule_id": string,"p_send_at": string }; Returns: number
                            },
 "fan_out_event_update":
 { Args: { "p_update_id": string }; Returns: {
@@ -759,6 +781,9 @@ isOneToOne: false
               "status": string
             }[]
                            },
+"log_reminder_push":
+{ Args: { "p_attempt": number,"p_detail": string,"p_event_id": string,"p_no_device": number,"p_rule_id": string,"p_send_at": string,"p_sent": number }; Returns: undefined
+                           },
 "mark_reminder_slots_scheduled":
 { Args: { "p_rule_ids": (string)[],"p_send_ats": (string)[] }; Returns: number
                            },
@@ -776,6 +801,9 @@ isOneToOne: false
 { Args: { "p_body": string,"p_event_id": string }; Returns: {
               "status": string,"update_id": string
             }[]
+                           },
+"prune_reminder_log":
+{ Args: { "p_keep_days": number }; Returns: number
                            },
 "purge_ended_event_updates":
 { Args: Record<PropertyKey, never>; Returns: number
@@ -836,6 +864,9 @@ isOneToOne: false
                            },
 "update_event":
 { Args: { "p_category"?: string,"p_deadline_at": string,"p_description": string,"p_escalate"?: boolean,"p_event_id": string,"p_offsets": (number)[],"p_title": string }; Returns: boolean
+                           },
+"write_reminder_log":
+{ Args: { "p_attempt": number,"p_detail": string,"p_event_id": string,"p_rule_id": string,"p_send_at": string,"p_sent": number,"p_skipped": number,"p_stage": string }; Returns: undefined
                            }
           }
           Enums: {

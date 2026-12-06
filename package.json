@@ -19,9 +19,12 @@
     "db:reset": "supabase db reset",
     "db:test": "supabase test db",
     "db:types": "supabase gen types --lang=typescript --local > src/lib/supabase/database.types.ts",
-    "inngest:dev": "docker run --rm --name syncora-inngest -p 8288:8288 inngest/inngest:v1.53.0@sha256:cae99a7f08bf0c5c4b94d311c51f8bb90c18ecf5d24595933243e97a22d35bb4 inngest dev --no-discovery -u http://host.docker.internal:3000/api/inngest"
+    "inngest:dev": "docker run --rm --name syncora-inngest -p 8288:8288 inngest/inngest:v1.53.0@sha256:cae99a7f08bf0c5c4b94d311c51f8bb90c18ecf5d24595933243e97a22d35bb4 inngest dev --no-discovery -u http://host.docker.internal:3000/api/inngest",
+    "sentry:test": "node scripts/sentry-test.mjs",
+    "reminders:log": "node scripts/reminder-log.mjs"
   },
   "dependencies": {
+    "@sentry/nextjs": "11.23.0",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.120.0",
     "ical-generator": "11.1.4",
