@@ -173,10 +173,17 @@ export default async function GroupPage({ params, searchParams }: PageProps<"/gr
         >
           ‹ All groups
         </Link>
-        <div className="mt-4 flex flex-wrap items-center gap-4">
-          <GroupBadge id={group.id} name={group.name} size={64} />
+        {/* Phones and tablets: badge, name and ⋯ share one row so the name gets the width;
+            New event drops to its own row below. Desktop keeps everything in one row. */}
+        <div className="mt-4 flex items-center gap-3 sm:gap-4">
+          <span className="sm:hidden">
+            <GroupBadge id={group.id} name={group.name} size={48} />
+          </span>
+          <span className="hidden sm:block">
+            <GroupBadge id={group.id} name={group.name} size={64} />
+          </span>
           <div className="min-w-0 flex-1">
-            <h1 className="text-3xl font-bold tracking-tight break-words sm:text-[2.1rem]">
+            <h1 className="text-2xl leading-tight font-bold tracking-tight [overflow-wrap:anywhere] sm:text-3xl lg:text-[2.1rem]">
               {group.name}
             </h1>
             <p className="mt-1 text-sm text-zinc-400">
@@ -184,13 +191,19 @@ export default async function GroupPage({ params, searchParams }: PageProps<"/gr
               {members.length === 1 ? "member" : "members"}
             </p>
           </div>
-          <div className="flex items-center gap-2">
-            <OpenSheetButton target="new-event" className="btn btn-primary px-6">
+          <div className="flex shrink-0 items-center gap-2 self-start lg:self-center">
+            <OpenSheetButton target="new-event" className="btn btn-primary px-6 max-lg:hidden">
               New event
             </OpenSheetButton>
             <MoreMenu label="Group options" items={menu} />
           </div>
         </div>
+        <OpenSheetButton
+          target="new-event"
+          className="btn btn-primary mt-5 w-full sm:w-auto sm:self-start sm:px-8 lg:hidden"
+        >
+          New event
+        </OpenSheetButton>
         {group.description && <p className="mt-4 text-zinc-300">{group.description}</p>}
 
         {errorMessage && (
