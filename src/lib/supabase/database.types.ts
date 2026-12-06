@@ -649,6 +649,11 @@ isOneToOne: false
               "status": string
             }[]
                            },
+"delete_my_account":
+{ Args: { "p_confirm": string }; Returns: {
+              "status": string
+            }[]
+                           },
 "deliver_digest":
 { Args: { "p_local_date": string,"p_user_id": string }; Returns: {
               "deadlines": number,"notification_id": string,"status": string
@@ -685,6 +690,9 @@ isOneToOne: false
 "edit_event_update_reply":
 { Args: { "p_body": string,"p_reply_id": string }; Returns: string
                            },
+"ensure_group_admin":
+{ Args: { "p_group_id": string }; Returns: undefined
+                           },
 "escalation_note":
 { Args: { "p_level": number }; Returns: string
                            },
@@ -717,6 +725,11 @@ isOneToOne: false
                            },
 "group_id_from_topic":
 { Args: { "p_topic": string }; Returns: string
+                           },
+"hand_over_admin_and_leave":
+{ Args: { "p_group_id": string,"p_new_admin_id": string }; Returns: {
+              "status": string
+            }[]
                            },
 "hook_before_user_created":
 { Args: { "event": Json }; Returns: Json

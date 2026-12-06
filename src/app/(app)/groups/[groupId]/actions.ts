@@ -149,6 +149,7 @@ export async function setMemberRole(formData: FormData): Promise<void> {
     p_user_id: userId,
     p_role: role,
   });
+  if (status === "last_admin") redirect(`/groups/${groupId}?error=last_admin`);
   if (status !== "updated") redirect(`/groups/${groupId}?error=forbidden`);
 
   revalidatePath(`/groups/${groupId}`);

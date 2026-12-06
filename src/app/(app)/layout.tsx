@@ -3,12 +3,13 @@ import { redirect } from "next/navigation";
 
 import { AccountMenu } from "@/components/app/account-menu";
 import { AppPortal } from "@/components/app/app-portal";
+import { DeleteAccountSheet } from "@/components/app/delete-account-sheet";
 import { MainNav } from "@/components/app/main-nav";
 import { SprayMark } from "@/components/app/spray-mark";
 import { avatarFor } from "@/lib/profiles/avatars";
 import { createClient } from "@/lib/supabase/server";
 
-import { signOut } from "./actions";
+import { deleteAccount, signOut } from "./actions";
 
 /**
  * Shell for every signed-in screen (9B.2 look A): glossy header with Groups, Reminders and
@@ -44,15 +45,17 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
         <div className="absolute -right-48 -bottom-56 size-[44rem] rounded-full bg-spray opacity-[.10] blur-[140px]" />
       </div>
 
-      <header className="mx-auto flex w-full max-w-[70rem] items-center justify-between gap-2 px-4 pt-4 sm:px-6 sm:pt-6">
+      {/* Full width: logo at the far left, avatar at the far right, the menu in the exact
+          centre (two equal 1fr side columns keep it centred whatever their contents). */}
+      <header className="grid w-full grid-cols-[1fr_auto_1fr] items-center gap-2 px-4 pt-4 sm:px-6 sm:pt-6 lg:px-8">
         <Link
           href="/groups"
-          className="flex items-center gap-2.5 rounded-xl sm:w-52"
+          className="flex items-center gap-2.5 justify-self-start rounded-xl"
           aria-label="SYNCORA, go to your groups"
         >
           <SprayMark size={34} />
           <span
-            className="hidden font-display text-lg tracking-[0.05em] text-white lg:inline"
+            className="hidden font-display text-lg tracking-[0.05em] text-white md:inline"
             aria-hidden="true"
           >
             SYNCORA
@@ -61,7 +64,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
         <nav aria-label="Main">
           <MainNav unread={unread ?? 0} />
         </nav>
-        <div className="flex justify-end sm:w-52">
+        <div className="flex justify-end">
           <AccountMenu
             name={name}
             avatar={avatarFor(user.id, profile?.avatar_key)}
@@ -69,6 +72,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
           />
         </div>
       </header>
+      <DeleteAccountSheet action={deleteAccount} />
 
       <main className="mx-auto w-full max-w-[70rem] flex-1 px-4 py-7 sm:px-6 sm:py-10">
         {children}
