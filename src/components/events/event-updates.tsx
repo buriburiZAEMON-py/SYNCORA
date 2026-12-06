@@ -154,7 +154,7 @@ export function EventUpdates({
     <section
       id="updates"
       aria-labelledby="updates-heading"
-      className="flex h-[32rem] scroll-mt-24 flex-col gap-4 lg:h-[43rem]"
+      className="flex h-[32rem] scroll-mt-24 flex-col gap-4 lg:h-full"
     >
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h2 id="updates-heading" className="flex items-center gap-2.5 text-2xl font-bold">

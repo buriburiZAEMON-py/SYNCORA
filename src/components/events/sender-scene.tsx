@@ -9,11 +9,13 @@ export function SenderScene({ className = "" }: { className?: string }) {
   const white = "#f4f4f5";
   const marker = { fontFamily: "var(--font-permanent-marker), cursive" };
   return (
-    <div
-      aria-hidden="true"
-      className={`pointer-events-none mt-1 h-[170px] select-none ${className}`}
-    >
-      <svg width="440" height="170" viewBox="0 0 440 170" className="block overflow-visible">
+    <div aria-hidden="true" className={`pointer-events-none items-end select-none ${className}`}>
+      {/* Scales down to the free space under "Who's done", never taller than drawn. */}
+      <svg
+        viewBox="0 0 440 170"
+        preserveAspectRatio="xMinYMax meet"
+        className="block h-full max-h-[170px] w-full overflow-visible"
+      >
         <defs>
           <radialGradient id="sender-lamp" cx="50%" cy="0%" r="85%">
             <stop offset="0" stopColor="rgb(255 236 170 / 0.26)" />

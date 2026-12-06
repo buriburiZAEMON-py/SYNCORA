@@ -194,7 +194,8 @@ export default async function EventPage({
   const whoFaces = [...status.rows].sort((a, b) => Number(b.done) - Number(a.done)).slice(0, 5);
 
   return (
-    <section className="flex flex-col gap-4">
+    // Desktop: the page fits the window (no page scroll); the updates thread scrolls inside.
+    <section className="flex flex-col gap-4 lg:h-[calc(100dvh-9.75rem)] lg:min-h-[36rem]">
       <LiveGroupRefresh groupId={event.group_id} />
       <Link
         href={`/groups/${event.group_id}`}
@@ -234,8 +235,8 @@ export default async function EventPage({
         </p>
       )}
 
-      <div className="grid items-start gap-6 lg:grid-cols-[27.5rem_minmax(0,1fr)]">
-        <div className="flex min-w-0 flex-col gap-4">
+      <div className="grid items-start gap-6 lg:min-h-0 lg:flex-1 lg:grid-cols-[27.5rem_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)] lg:items-stretch">
+        <div className="flex min-w-0 flex-col gap-4 lg:min-h-0">
           <div className="panel relative rounded-[1.75rem] border-white/10! bg-[linear-gradient(160deg,rgb(255_79_163/0.14),rgb(255_255_255/0.03)_55%)]! p-6 sm:p-7">
             <div className="flex items-center justify-between gap-3">
               <p className="eyebrow text-zinc-300">
@@ -359,11 +360,12 @@ export default async function EventPage({
           <p className="px-1 text-xs text-zinc-500">
             Updated {formatRelative(event.updated_at)} · times in {timezone}
           </p>
-          <SenderScene className="hidden lg:block" />
+          {/* Only where there is room for it at a good size (wide and tall enough). */}
+          <SenderScene className="hidden lg:min-h-0 lg:flex-1 lg:[@media(min-height:860px)]:flex" />
         </div>
 
-        <div className="flex min-w-0 flex-col gap-4">
-          <div className="panel rounded-[1.75rem] p-5 sm:p-6">
+        <div className="flex min-w-0 flex-col gap-4 lg:min-h-0">
+          <div className="panel rounded-[1.75rem] p-5 sm:p-6 lg:min-h-0 lg:flex-1">
             {isPast ? (
               <p className="text-sm text-zinc-400">
                 This event is over, so its updates have been removed.
