@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   canDeleteGroup,
+  isLastAdmin,
   leaveKind,
   canManageInvites,
   canRemoveMember,
@@ -32,15 +33,26 @@ describe("canRemoveMember (mirrors the RLS policy)", () => {
 });
 
 describe("leave / invites", () => {
-  it("members and admins just leave", () => {
-    expect(leaveKind("admin", 5)).toBe("leave");
-    expect(leaveKind("member", 2)).toBe("leave");
+  it("members and admins with another admin just leave", () => {
+    expect(leaveKind("admin", ["owner", "admin", "admin", "member"])).toBe("leave");
+    expect(leaveKind("member", ["owner", "admin", "member"])).toBe("leave");
+  });
+  it("the only admin picks the next admin while plain members stay", () => {
+    expect(leaveKind("admin", ["owner", "admin", "member"])).toBe("pick_admin");
+  });
+  it("the only admin with just the owner left leaves freely", () => {
+    expect(leaveKind("admin", ["owner", "admin"])).toBe("leave");
   });
   it("an owner with other members hands the group over first", () => {
-    expect(leaveKind("owner", 2)).toBe("hand_over");
+    expect(leaveKind("owner", ["owner", "admin"])).toBe("hand_over");
   });
   it("an owner who is the only member deletes the group by leaving", () => {
-    expect(leaveKind("owner", 1)).toBe("leave_and_delete");
+    expect(leaveKind("owner", ["owner"])).toBe("leave_and_delete");
+  });
+  it("the last admin can't be demoted", () => {
+    expect(isLastAdmin("admin", ["owner", "admin", "member"])).toBe(true);
+    expect(isLastAdmin("admin", ["owner", "admin", "admin"])).toBe(false);
+    expect(isLastAdmin("member", ["owner", "admin", "member"])).toBe(false);
   });
   it("only the owner deletes a group", () => {
     expect(canDeleteGroup("owner")).toBe(true);

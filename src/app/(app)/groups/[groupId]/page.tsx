@@ -19,6 +19,7 @@ import {
   canDeleteGroup,
   canManageInvites,
   canRemoveMember,
+  isLastAdmin,
   leaveKind,
 } from "@/lib/groups/permissions";
 import { inviteState } from "@/lib/invites/status";
@@ -29,7 +30,13 @@ import { formatRelative } from "@/lib/time/format";
 import { DEFAULT_REMINDER_OFFSETS } from "@/lib/validation/events";
 import { uuidSchema } from "@/lib/validation/groups";
 
-import { deleteGroup, leaveGroup, removeMember, transferOwnershipAndLeave } from "../actions";
+import {
+  deleteGroup,
+  handOverAdminAndLeave,
+  leaveGroup,
+  removeMember,
+  transferOwnershipAndLeave,
+} from "../actions";
 import { createEvent, revokeInvite, setMemberRole } from "./actions";
 import { CreateInviteForm } from "./create-invite-form";
 import { DELETE_SHEET, GroupDialogs, LEAVE_SHEET } from "./group-dialogs";
@@ -49,6 +56,10 @@ const ERROR_MESSAGES = {
   cannot_remove: "You can't remove that member.",
   forbidden: "You don't have permission to do that.",
   needs_new_owner: "Pick a new owner before you leave.",
+  needs_new_admin: "You're the only admin. Pick the next admin before you leave.",
+  pick_admin: "Pick who becomes the new admin.",
+  admin_handover_failed: "Couldn't hand over the admin role. Please try again.",
+  last_admin: "A group always needs an admin. Make someone else admin first.",
   pick_owner: "Pick who becomes the new owner.",
   name_mismatch: "The name didn't match, so the group was not deleted.",
   leave_failed: "Couldn't leave the group. Please try again.",
@@ -59,6 +70,9 @@ const ERROR_MESSAGES = {
 /** After these errors the matching dialog opens again. */
 const REOPEN = {
   needs_new_owner: "leave",
+  needs_new_admin: "leave",
+  pick_admin: "leave",
+  admin_handover_failed: "leave",
   pick_owner: "leave",
   transfer_failed: "leave",
   name_mismatch: "delete",
@@ -141,6 +155,11 @@ export default async function GroupPage({ params, searchParams }: PageProps<"/gr
   const ownerCandidates = members
     .filter((m) => m.user_id !== user.id)
     .map((m) => ({ id: m.user_id, name: m.name, role: ROLE_LABEL[m.role], avatar: m.avatar }));
+  // The only admin leaving picks the next admin from the plain members.
+  const adminCandidates = members
+    .filter((m) => m.role === "member")
+    .map((m) => ({ id: m.user_id, name: m.name, role: ROLE_LABEL[m.role], avatar: m.avatar }));
+  const roles = members.map((m) => m.role);
 
   const [spotlight, ...later] = upcoming ?? [];
   const meDoneWith = (e: { completions: { user_id: string }[] }) =>
@@ -377,7 +396,12 @@ export default async function GroupPage({ params, searchParams }: PageProps<"/gr
               {(canChangeRole(myRole, m.role) ||
                 canRemoveMember(myRole, m.role, m.user_id === user.id)) && (
                 <div className="flex w-full flex-wrap gap-2 pl-[3.125rem]">
-                  {canChangeRole(myRole, m.role) && (
+                  {canChangeRole(myRole, m.role) && isLastAdmin(m.role, roles) && (
+                    <p className="flex min-h-10 items-center text-xs text-zinc-400">
+                      Only admin: make someone else admin to change this
+                    </p>
+                  )}
+                  {canChangeRole(myRole, m.role) && !isLastAdmin(m.role, roles) && (
                     <form action={setMemberRole}>
                       <input type="hidden" name="groupId" value={group.id} />
                       <input type="hidden" name="userId" value={m.user_id} />
@@ -462,11 +486,12 @@ export default async function GroupPage({ params, searchParams }: PageProps<"/gr
         groupId={group.id}
         groupName={group.name}
         memberCount={members.length}
-        leave={leaveKind(myRole, members.length)}
+        leave={leaveKind(myRole, roles)}
         canDelete={canDeleteGroup(myRole)}
         candidates={ownerCandidates}
+        adminCandidates={adminCandidates}
         reopen={reopen}
-        actions={{ leaveGroup, transferOwnershipAndLeave, deleteGroup }}
+        actions={{ leaveGroup, transferOwnershipAndLeave, handOverAdminAndLeave, deleteGroup }}
       />
     </section>
   );

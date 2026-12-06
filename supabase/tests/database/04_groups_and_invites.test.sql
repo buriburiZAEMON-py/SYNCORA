@@ -11,7 +11,8 @@ insert into auth.users (id, email, raw_user_meta_data) values
   ('00000000-0000-0000-0000-0000000000a1', 'o@example.com', '{"full_name": "Owner"}'),
   ('00000000-0000-0000-0000-0000000000b2', 'm@example.com', '{"full_name": "Member"}'),
   ('00000000-0000-0000-0000-0000000000c3', 'x@example.com', '{"full_name": "Outsider"}'),
-  ('00000000-0000-0000-0000-0000000000d4', 'y@example.com', '{"full_name": "Second"}');
+  ('00000000-0000-0000-0000-0000000000d4', 'y@example.com', '{"full_name": "Second"}'),
+  ('00000000-0000-0000-0000-0000000000e5', 'h@example.com', '{"full_name": "Helper"}');
 
 -- Remember ids created during the test.
 create temporary table t (k text primary key, v uuid) on commit drop;
@@ -100,7 +101,7 @@ select results_eq(
   'after joining, M can see the group');
 select results_eq(
   $$ select role::text from public.memberships where user_id = '00000000-0000-0000-0000-0000000000b2' $$,
-  $$ values ('member') $$, 'M joined with role member');
+  $$ values ('admin') $$, 'M, the first to join, becomes admin (2+ members always have an admin)');
 
 -- A second person can't use the single-use link any more.
 select set_config('request.jwt.claims', '{"sub": "00000000-0000-0000-0000-0000000000d4", "role": "authenticated"}', true);
@@ -112,13 +113,17 @@ reset role;
 select results_eq(
   $$ select uses from public.invites where token_hash = repeat('b1', 32) $$, $$ values (1) $$,
   'the single-use link was counted exactly once (already_member did not consume a use)');
+-- From here on Helper is the admin and M a plain member.
+insert into public.memberships (user_id, group_id, role) values
+  ('00000000-0000-0000-0000-0000000000e5', (select v from t where k = 'group'), 'admin');
+update public.memberships set role = 'member' where user_id = '00000000-0000-0000-0000-0000000000b2';
 set local role authenticated;
 
 -- ===== 3.2 Members visible to members only =====================================
 select set_config('request.jwt.claims', '{"sub": "00000000-0000-0000-0000-0000000000b2", "role": "authenticated"}', true);
 select results_eq(
   $$ select p.display_name from public.memberships m join public.profiles p on p.id = m.user_id order by p.display_name $$,
-  $$ values ('Member'::text), ('Owner'::text) $$, 'a member sees every member of the group with names');
+  $$ values ('Helper'::text), ('Member'::text), ('Owner'::text) $$, 'a member sees every member of the group with names');
 select results_eq(
   $$ select status from public.create_invite((select v from t where k = 'group'), repeat('c1', 32), 24, null) $$,
   $$ values ('forbidden'::text) $$, 'a plain member cannot create invites');

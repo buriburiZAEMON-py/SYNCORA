@@ -3,7 +3,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(42);
+select plan(44);
 
 -- O owns group G. A will be promoted to admin. M is a member. X is an outsider.
 insert into auth.users (id, email, raw_user_meta_data) values
@@ -148,6 +148,11 @@ select is(public.update_event((select v from t where k = 'e2'), 'Edited by admin
   true, 'an admin can edit any event in the group');
 
 -- Demote A: the right goes away immediately.
+select set_config('request.jwt.claims', '{"sub": "00000000-0000-0000-0000-0000000000a1", "role": "authenticated"}', true);
+select is(public.set_member_role('9000000a-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-0000000000a2', 'member'),
+  'last_admin', 'the last admin cannot be demoted (2+ members always have an admin)');
+select is(public.set_member_role('9000000a-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-0000000000a3', 'admin'),
+  'updated', 'the owner makes M admin first');
 select set_config('request.jwt.claims', '{"sub": "00000000-0000-0000-0000-0000000000a1", "role": "authenticated"}', true);
 select is(public.set_member_role('9000000a-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-0000000000a2', 'member'),
   'updated', 'the owner demotes the admin');

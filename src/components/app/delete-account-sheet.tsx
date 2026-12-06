@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useActionState, useId } from "react";
 
 import type { DeleteAccountState } from "@/app/(app)/actions";
@@ -9,8 +8,7 @@ import { CloseSheetButton, Sheet } from "@/components/ui/sheet";
 export const DELETE_ACCOUNT_SHEET = "delete-account";
 
 /**
- * The confirm window for Delete account, opened only from the avatar menu. You type DELETE;
- * if you still own groups with other members, they are listed with a link to hand them over.
+ * The confirm window for Delete account, opened only from the avatar menu. You type DELETE.
  */
 export function DeleteAccountSheet({
   action,
@@ -27,7 +25,10 @@ export function DeleteAccountSheet({
         <li>Your profile, done marks, reminders, devices and calendar links are deleted.</li>
         <li>Your updates and replies are removed from every event.</li>
         <li>You leave every group. A group you own alone is deleted.</li>
-        <li>If you own a group with other members, hand it over first.</li>
+        <li>
+          In a group you own with others, an admin becomes the new owner (no admin: the member who
+          joined first).
+        </li>
       </ul>
 
       <form action={formAction} className="flex flex-col gap-3">
@@ -52,23 +53,7 @@ export function DeleteAccountSheet({
             role="alert"
             className="rounded-2xl border border-amber-300/40 bg-amber-300/10 px-4 py-3 text-sm text-amber-100"
           >
-            <p>{state.message}</p>
-            {state.groups?.length ? (
-              <ul className="mt-2 flex flex-col gap-1">
-                {state.groups.map((g) => (
-                  <li key={g.id}>
-                    <Link
-                      href={`/groups/${g.id}`}
-                      onClick={(e) => e.currentTarget.closest("dialog")?.close()}
-                      className="font-semibold underline underline-offset-2 hover:text-white"
-                    >
-                      {g.name}
-                    </Link>{" "}
-                    <span className="text-amber-100/70">(⋯ → Leave group to hand it over)</span>
-                  </li>
-                ))}
-              </ul>
-            ) : null}
+            {state.message}
           </div>
         ) : null}
 

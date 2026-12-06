@@ -18,14 +18,26 @@ export function canRemoveMember(
 
 /**
  * How you leave a group (mirrors the database function leave_group):
- * members and admins just leave; the owner of a group with other members hands it over
- * first; an owner who is the only member deletes the group by leaving.
+ * members just leave; an admin leaves freely unless they are the only admin and plain members
+ * would stay (then they pick the next admin first, since a group of 2+ always has an admin);
+ * the owner of a group with other members hands it over first; an owner who is the only
+ * member deletes the group by leaving. `roles` = everyone's role, including yours.
  */
-export type LeaveKind = "leave" | "hand_over" | "leave_and_delete";
+export type LeaveKind = "leave" | "pick_admin" | "hand_over" | "leave_and_delete";
 
-export function leaveKind(role: GroupRole, memberCount: number): LeaveKind {
-  if (role !== "owner") return "leave";
-  return memberCount > 1 ? "hand_over" : "leave_and_delete";
+export function leaveKind(role: GroupRole, roles: readonly GroupRole[]): LeaveKind {
+  if (role === "owner") return roles.length > 1 ? "hand_over" : "leave_and_delete";
+  if (role === "admin") {
+    const admins = roles.filter((r) => r === "admin").length;
+    const plainMembers = roles.filter((r) => r === "member").length;
+    if (admins <= 1 && plainMembers > 0) return "pick_admin";
+  }
+  return "leave";
+}
+
+/** The owner can't demote the last admin of a group (mirrors set_member_role). */
+export function isLastAdmin(targetRole: GroupRole, roles: readonly GroupRole[]): boolean {
+  return targetRole === "admin" && roles.filter((r) => r === "admin").length <= 1;
 }
 
 /** Only the owner deletes a group. */

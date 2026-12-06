@@ -64,9 +64,40 @@ export async function leaveGroup(formData: FormData): Promise<void> {
   const status = data?.[0]?.status;
   if (error || !status) redirect(`/groups/${groupId.data}?error=leave_failed`);
   if (status === "needs_new_owner") redirect(`/groups/${groupId.data}?error=needs_new_owner`);
+  if (status === "needs_new_admin") redirect(`/groups/${groupId.data}?error=needs_new_admin`);
   if (status !== "left" && status !== "group_deleted") redirect("/groups");
 
   // 8.3 The group's deadlines leave your Google Calendar.
+  await requestGoogleCalendarSync([user.id]);
+  revalidatePath("/groups");
+  redirect("/groups");
+}
+
+/**
+ * The only admin names the next admin and leaves, in one database transaction (a group of
+ * 2+ members always has an admin; owner request 2026-12-06).
+ */
+export async function handOverAdminAndLeave(formData: FormData): Promise<void> {
+  const { supabase, user } = await getCurrentUser();
+  if (!user) redirect("/login");
+
+  const parsed = memberActionSchema.safeParse({
+    groupId: formData.get("groupId"),
+    userId: formData.get("newAdminId"),
+  });
+  if (!parsed.success) {
+    const groupId = uuidSchema.safeParse(formData.get("groupId"));
+    redirect(groupId.success ? `/groups/${groupId.data}?error=pick_admin` : "/groups");
+  }
+  const { groupId, userId } = parsed.data;
+
+  const { data, error } = await supabase.rpc("hand_over_admin_and_leave", {
+    p_group_id: groupId,
+    p_new_admin_id: userId,
+  });
+  const status = data?.[0]?.status;
+  if (error || status !== "left") redirect(`/groups/${groupId}?error=admin_handover_failed`);
+
   await requestGoogleCalendarSync([user.id]);
   revalidatePath("/groups");
   redirect("/groups");

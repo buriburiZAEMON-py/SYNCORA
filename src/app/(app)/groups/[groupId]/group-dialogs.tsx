@@ -19,9 +19,16 @@ type Props = {
   canDelete: boolean;
   /** Other members, admins first: who can become the owner. */
   candidates: OwnerCandidate[];
+  /** Plain members: who can become admin when the only admin leaves. */
+  adminCandidates: OwnerCandidate[];
   /** Re-open a dialog after the server sent you back (e.g. the typed name didn't match). */
   reopen: "leave" | "delete" | null;
-  actions: { leaveGroup: Action; transferOwnershipAndLeave: Action; deleteGroup: Action };
+  actions: {
+    leaveGroup: Action;
+    transferOwnershipAndLeave: Action;
+    handOverAdminAndLeave: Action;
+    deleteGroup: Action;
+  };
 };
 
 export const LEAVE_SHEET = "leave-group";
@@ -37,7 +44,8 @@ const danger =
  * every rule again.
  */
 export function GroupDialogs(props: Props) {
-  const { groupId, groupName, memberCount, leave, canDelete, candidates, reopen, actions } = props;
+  const { groupId, groupName, memberCount, leave, canDelete, candidates, adminCandidates } = props;
+  const { reopen, actions } = props;
 
   return (
     <>
@@ -70,9 +78,23 @@ export function GroupDialogs(props: Props) {
         {leave === "hand_over" && (
           <HandOver
             groupId={groupId}
-            groupName={groupName}
             candidates={candidates}
             action={actions.transferOwnershipAndLeave}
+            field="newOwnerId"
+            intro={`You own ${groupName}. Before you leave, choose who takes over. They can manage events, admins and invites, and delete the group.`}
+            legend="New owner"
+            submit={(name) => `Make ${name} owner and leave`}
+          />
+        )}
+        {leave === "pick_admin" && (
+          <HandOver
+            groupId={groupId}
+            candidates={adminCandidates}
+            action={actions.handOverAdminAndLeave}
+            field="newAdminId"
+            intro={`You're the only admin of ${groupName}, and a group always needs one. Before you leave, choose who becomes admin.`}
+            legend="New admin"
+            submit={(name) => `Make ${name} admin and leave`}
           />
         )}
       </Sheet>
@@ -92,19 +114,27 @@ export function GroupDialogs(props: Props) {
 }
 
 function leaveTitle(kind: LeaveKind, groupName: string): string {
-  return kind === "hand_over" ? "Pick the new owner first" : `Leave ${groupName}?`;
+  if (kind === "hand_over") return "Pick the new owner first";
+  if (kind === "pick_admin") return "Pick the new admin first";
+  return `Leave ${groupName}?`;
 }
 
 function HandOver({
   groupId,
-  groupName,
   candidates,
   action,
+  field,
+  intro,
+  legend,
+  submit,
 }: {
   groupId: string;
-  groupName: string;
   candidates: OwnerCandidate[];
   action: Action;
+  field: "newOwnerId" | "newAdminId";
+  intro: string;
+  legend: string;
+  submit: (firstName: string) => string;
 }) {
   const [picked, setPicked] = useState(candidates[0]?.id ?? "");
   const chosen = candidates.find((c) => c.id === picked);
@@ -112,13 +142,10 @@ function HandOver({
 
   return (
     <form action={action} className="flex flex-col gap-4">
-      <p className="text-zinc-400">
-        You own {groupName}. Before you leave, choose who takes over. They can manage events, admins
-        and invites, and delete the group.
-      </p>
+      <p className="text-zinc-400">{intro}</p>
       <input type="hidden" name="groupId" value={groupId} />
       <fieldset className="flex flex-col gap-2.5">
-        <legend className="mb-2 text-sm text-zinc-400">New owner</legend>
+        <legend className="mb-2 text-sm text-zinc-400">{legend}</legend>
         {candidates.map((c) => (
           <label
             key={c.id}
@@ -126,7 +153,7 @@ function HandOver({
           >
             <input
               type="radio"
-              name="newOwnerId"
+              name={field}
               value={c.id}
               checked={picked === c.id}
               onChange={() => setPicked(c.id)}
@@ -141,7 +168,7 @@ function HandOver({
         ))}
       </fieldset>
       <button type="submit" className="btn btn-primary min-h-12 w-full" disabled={!chosen}>
-        Make {firstName} owner and leave
+        {submit(firstName)}
       </button>
       <CancelButton />
     </form>

@@ -601,12 +601,7 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "account_deletion_blockers":
-{ Args: Record<PropertyKey, never>; Returns: {
-              "group_id": string,"group_name": string
-            }[]
-                           },
-"calendar_feed_events":
+            "calendar_feed_events":
 { Args: { "p_user_id": string }; Returns: {
               "deadline_at": string,"description": string,"done": boolean,"event_id": string,"group_id": string,"group_name": string,"ics_sequence": number,"offsets": (number)[],"title": string,"updated_at": string
             }[]
@@ -695,6 +690,9 @@ isOneToOne: false
 "edit_event_update_reply":
 { Args: { "p_body": string,"p_reply_id": string }; Returns: string
                            },
+"ensure_group_admin":
+{ Args: { "p_group_id": string }; Returns: undefined
+                           },
 "escalation_note":
 { Args: { "p_level": number }; Returns: string
                            },
@@ -727,6 +725,11 @@ isOneToOne: false
                            },
 "group_id_from_topic":
 { Args: { "p_topic": string }; Returns: string
+                           },
+"hand_over_admin_and_leave":
+{ Args: { "p_group_id": string,"p_new_admin_id": string }; Returns: {
+              "status": string
+            }[]
                            },
 "hook_before_user_created":
 { Args: { "event": Json }; Returns: Json
