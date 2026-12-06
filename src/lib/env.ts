@@ -16,12 +16,16 @@ const publicEnvSchema = z.object({
   // Web push VAPID PUBLIC key (base64url, 65 bytes). Public by design; the private half is
   // server-only (env.server.ts).
   NEXT_PUBLIC_VAPID_PUBLIC_KEY: z.string().regex(/^[A-Za-z0-9_-]{80,100}$/),
+  // 10.3 Sentry DSN (public by design: it only lets someone SEND errors to our project).
+  // Optional: empty turns Sentry off.
+  NEXT_PUBLIC_SENTRY_DSN: z.union([z.literal(""), z.url()]).optional(),
 });
 
 const parsed = publicEnvSchema.safeParse({
   NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL,
   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
   NEXT_PUBLIC_VAPID_PUBLIC_KEY: process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY,
+  NEXT_PUBLIC_SENTRY_DSN: process.env.NEXT_PUBLIC_SENTRY_DSN,
 });
 
 if (!parsed.success) {
