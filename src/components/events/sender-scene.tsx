@@ -2,19 +2,23 @@
  * Event page decoration (owner pick "B, no box", 2026-12-06): under "Who's done" someone at a
  * laptop under a street lamp sends an update; the "Update sent!" bubble drifts toward the
  * Updates box and a pink ping flashes there. Same line-drawing style as the login street
- * scene. Pure decoration: hidden from screen readers, no clicks, desktop only (on phones the
- * columns stack, so there is no empty space to fill). Reduce motion keeps it still (globals).
+ * scene. Pure decoration: hidden from screen readers, no clicks. Phones: full width between
+ * "Who's done" and Updates (clipped, so nothing scrolls sideways). Desktop: fills the space
+ * under "Who's done" and may drift toward Updates. Reduce motion keeps it still (globals).
  */
 export function SenderScene({ className = "" }: { className?: string }) {
   const white = "#f4f4f5";
   const marker = { fontFamily: "var(--font-permanent-marker), cursive" };
   return (
-    <div aria-hidden="true" className={`pointer-events-none items-end select-none ${className}`}>
+    <div
+      aria-hidden="true"
+      className={`pointer-events-none items-end select-none max-lg:overflow-hidden ${className}`}
+    >
       {/* Scales down to the free space under "Who's done", never taller than drawn. */}
       <svg
         viewBox="0 0 440 170"
         preserveAspectRatio="xMinYMax meet"
-        className="block h-full max-h-[170px] w-full overflow-visible"
+        className="block max-h-[170px] w-full max-lg:h-auto lg:h-full lg:overflow-visible"
       >
         <defs>
           <radialGradient id="sender-lamp" cx="50%" cy="0%" r="85%">

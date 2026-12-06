@@ -237,7 +237,7 @@ export default async function EventPage({
 
       <div className="grid items-start gap-6 lg:min-h-0 lg:flex-1 lg:grid-cols-[27.5rem_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)] lg:items-stretch">
         <div className="flex min-w-0 flex-col gap-4 lg:min-h-0">
-          <div className="panel relative rounded-[1.75rem] border-white/10! bg-[linear-gradient(160deg,rgb(255_79_163/0.14),rgb(255_255_255/0.03)_55%)]! p-6 sm:p-7">
+          <div className="panel relative rounded-[1.75rem] border-white/10! bg-[linear-gradient(160deg,rgb(255_79_163/0.14),rgb(255_255_255/0.03)_55%)]! p-6 sm:p-7 short:p-5">
             <div className="flex items-center justify-between gap-3">
               <p className="eyebrow text-zinc-300">
                 {[typeLabel, escalates ? "Escalating" : null].filter(Boolean).join(" · ") ||
@@ -245,7 +245,7 @@ export default async function EventPage({
               </p>
               {eventMenu.length > 0 && <MoreMenu label="Event options" items={eventMenu} />}
             </div>
-            <h1 className="mt-2.5 text-[1.75rem] leading-tight font-bold tracking-tight break-words">
+            <h1 className="mt-2.5 text-[1.75rem] leading-tight font-bold tracking-tight break-words short:mt-1 short:text-2xl">
               {event.title}
             </h1>
             <p className="mt-1.5 text-sm text-zinc-400">
@@ -253,14 +253,14 @@ export default async function EventPage({
               {event.creator?.display_name || "a former member"}
             </p>
 
-            <div className="mt-6 flex items-center gap-5">
+            <div className="mt-6 flex items-center gap-5 short:mt-3">
               <svg
                 width="96"
                 height="96"
                 viewBox="0 0 96 96"
                 role="img"
                 aria-label={`${status.doneCount} of ${status.total} done`}
-                className="shrink-0"
+                className="shrink-0 short:size-[76px]"
               >
                 <circle
                   cx="48"
@@ -295,7 +295,7 @@ export default async function EventPage({
               <div className="min-w-0">
                 <p className="eyebrow text-zinc-400">Time left</p>
                 <p
-                  className={`mt-1 text-[1.9rem] leading-tight font-semibold ${dueSoon ? "text-spray" : "text-white"}`}
+                  className={`mt-1 text-[1.9rem] leading-tight font-semibold short:text-[1.6rem] ${dueSoon ? "text-spray" : "text-white"}`}
                 >
                   <Countdown deadline={event.deadline_at} nowIso={nowIso} accentSeconds={!isPast} />
                 </p>
@@ -309,32 +309,44 @@ export default async function EventPage({
             </div>
 
             {event.description && (
-              <p className="mt-5 text-sm whitespace-pre-wrap text-zinc-300">{event.description}</p>
+              <p className="mt-5 text-sm whitespace-pre-wrap text-zinc-300 short:mt-3 short:line-clamp-2">
+                {event.description}
+              </p>
             )}
 
-            {status.rows.some((r) => r.userId === user.id) && (
-              <div className="mt-6">
-                <MarkDoneButton
-                  groupId={event.group_id}
-                  eventId={event.id}
-                  done={meDone}
-                  markDone={markDone}
-                  undoDone={undoDone}
-                />
+            {/* Short desktop windows: Mark done and Reminders share one row. */}
+            <div className="short:mt-3 short:flex short:items-center short:gap-3">
+              {status.rows.some((r) => r.userId === user.id) && (
+                <div className="mt-6 short:mt-0 short:flex-1">
+                  <MarkDoneButton
+                    groupId={event.group_id}
+                    eventId={event.id}
+                    done={meDone}
+                    markDone={markDone}
+                    undoDone={undoDone}
+                  />
+                </div>
+              )}
+
+              {/* One quiet button; the reminder times and snooze open in a sheet. */}
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-[13px] text-zinc-400 short:mt-0 short:shrink-0">
+                <OpenSheetButton target="reminders" className="btn min-h-10 px-4 text-sm">
+                  Reminders
+                </OpenSheetButton>
+                {mySnooze && (
+                  <span className="short:sr-only">
+                    Snoozed until {formatInZone(mySnooze.until, timezone)}
+                  </span>
+                )}
               </div>
-            )}
-
-            {/* One quiet button; the reminder times and snooze open in a sheet. */}
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-[13px] text-zinc-400">
-              <OpenSheetButton target="reminders" className="btn min-h-10 px-4 text-sm">
-                Reminders
-              </OpenSheetButton>
-              {mySnooze && <span>Snoozed until {formatInZone(mySnooze.until, timezone)}</span>}
             </div>
           </div>
 
           {/* Who's done: a short summary; the full list (nudge, assign) opens in a sheet. */}
-          <div id="who" className="panel flex items-center justify-between gap-4 px-5 py-4">
+          <div
+            id="who"
+            className="panel flex items-center justify-between gap-4 px-5 py-4 short:py-3"
+          >
             <div className="flex min-w-0 items-center gap-3.5">
               <div className="flex shrink-0">
                 {whoFaces.map((r, i) => (
@@ -360,8 +372,8 @@ export default async function EventPage({
           <p className="px-1 text-xs text-zinc-500">
             Updated {formatRelative(event.updated_at)} · times in {timezone}
           </p>
-          {/* Only where there is room for it at a good size (wide and tall enough). */}
-          <SenderScene className="hidden lg:min-h-0 lg:flex-1 lg:[@media(min-height:860px)]:flex" />
+          {/* Always shown: full width on phones, filling the free space on desktop. */}
+          <SenderScene className="flex lg:min-h-0 lg:flex-1" />
         </div>
 
         <div className="flex min-w-0 flex-col gap-4 lg:min-h-0">

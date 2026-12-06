@@ -3,6 +3,9 @@
 /* SYNCORA is dark only (look A "Street Glass"): `dark:` styles always apply, whatever the
    system setting, because <html> carries the `dark` class. */
 @custom-variant dark (&:where(.dark, .dark *));
+/* Desktop windows that are not very tall (e.g. 1366x768): the event page tightens up so it
+   still fits the window with room for the sender scene. */
+@custom-variant short (@media (min-width: 64rem) and (max-height: 859px));
 
 :root {
   --background: #131317;
