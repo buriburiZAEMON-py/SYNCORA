@@ -39,9 +39,9 @@ export function Sheet({
       onClick={(e) => {
         if (e.target === e.currentTarget) e.currentTarget.close();
       }}
-      className={`m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] overflow-y-auto overscroll-contain rounded-[26px] border border-white/14 bg-[#1c1c22] p-0 text-zinc-100 shadow-[0_30px_80px_rgb(0_0_0/0.6)] backdrop:bg-[#060608]/75 max-sm:mb-0 max-sm:max-h-[90dvh] max-sm:w-full max-sm:max-w-none max-sm:rounded-b-none ${wide ? "max-w-xl" : "max-w-md"}`}
+      className={`m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] overflow-y-auto overscroll-contain rounded-[2rem] border border-white/10 bg-[rgb(22_22_28/0.88)] p-0 text-zinc-100 shadow-[0_40px_120px_rgb(0_0_0/0.55)] backdrop-blur-2xl backdrop:bg-[#060608]/70 backdrop:backdrop-blur-sm max-sm:mb-0 max-sm:max-h-[90dvh] max-sm:w-full max-sm:max-w-none max-sm:rounded-b-none ${wide ? "max-w-xl" : "max-w-md"}`}
     >
-      <div className="flex flex-col gap-4 p-6 pb-7">
+      <div className="flex flex-col gap-4 p-6 pb-7 sm:p-8">
         <div className="flex items-start justify-between gap-3">
           <h2 id={titleId} className="text-2xl font-bold tracking-tight break-words">
             {title}

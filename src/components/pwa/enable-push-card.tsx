@@ -42,7 +42,7 @@ export function EnablePushCard() {
   };
 
   return (
-    <aside className="glass flex flex-wrap items-center justify-between gap-4 rounded-[1.25rem]! border-accent/35! px-5 py-4 text-sm">
+    <aside className="panel panel-lime flex flex-wrap items-center justify-between gap-4 px-5 py-4 text-sm">
       {view === "done" ? (
         <p>Notifications are on for this device.</p>
       ) : view === "blocked" ? (

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { DateTime } from "luxon";
 import { notFound, redirect } from "next/navigation";
 
+import { GroupBadge } from "@/components/app/group-badge";
 import { ConfirmSubmitButton } from "@/components/confirm-submit-button";
 import { EventForm } from "@/components/events/event-form";
 import { Countdown } from "@/components/events/countdown";
@@ -23,7 +24,7 @@ import {
 import { inviteState } from "@/lib/invites/status";
 import { avatarFor } from "@/lib/profiles/avatars";
 import { getMyTimezone } from "@/lib/profiles/queries";
-import { formatInZone, LOCAL_INPUT_FORMAT } from "@/lib/time/deadline";
+import { LOCAL_INPUT_FORMAT } from "@/lib/time/deadline";
 import { formatRelative } from "@/lib/time/format";
 import { DEFAULT_REMINDER_OFFSETS } from "@/lib/validation/events";
 import { uuidSchema } from "@/lib/validation/groups";
@@ -31,8 +32,6 @@ import { uuidSchema } from "@/lib/validation/groups";
 import { deleteGroup, leaveGroup, removeMember, transferOwnershipAndLeave } from "../actions";
 import { createEvent, revokeInvite, setMemberRole } from "./actions";
 import { CreateInviteForm } from "./create-invite-form";
-import { markDone, undoDone } from "./events/[eventId]/actions";
-import { MarkDoneButton } from "./events/[eventId]/mark-done-button";
 import { DELETE_SHEET, GroupDialogs, LEAVE_SHEET } from "./group-dialogs";
 
 export const metadata: Metadata = { title: "Group · SYNCORA" };
@@ -66,9 +65,9 @@ const REOPEN = {
 } as const;
 
 /**
- * Group page (9B clean layouts, owner pick 2026-12-05 "next deadline spotlight"): one card for
- * the deadline that matters most, the rest as plain rows, the crew as chips. New event,
- * members (3.2, 4.6), invite links (3.3), leave and delete open in sheets.
+ * Group page (glass dock, owner pick D, 2026-12-06): the deadlines on a timeline, the next one
+ * glowing pink with its countdown, and a small Crew panel. New deadline, members (3.2, 4.6),
+ * invite links (3.3), leave and delete open in sheets.
  */
 export default async function GroupPage({ params, searchParams }: PageProps<"/groups/[groupId]">) {
   const { groupId: rawId } = await params;
@@ -156,223 +155,174 @@ export default async function GroupPage({ params, searchParams }: PageProps<"/gr
   ];
   const upcomingCount = upcoming?.length ?? 0;
 
+  const faces = members.slice(0, 4);
+  const admins = members.filter((m) => m.role === "admin");
+  const roleLine =
+    `You're ${YOU_ARE[myRole]}` +
+    (admins.length > 0 && myRole !== "admin"
+      ? ` · ${admins.length === 1 ? `${admins[0]?.name} is an admin` : `${admins.length} admins`}`
+      : "");
+
   return (
-    <section className="mx-auto flex max-w-3xl flex-col gap-7">
+    <section className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-10">
       <LiveGroupRefresh groupId={group.id} />
-      <div className="flex flex-col gap-3">
+      <div className="flex min-w-0 flex-col">
         <Link
           href="/groups"
           className="-my-2.5 inline-flex min-h-10 items-center self-start text-sm text-zinc-400 hover:text-white"
         >
-          ← All groups
+          ‹ All groups
         </Link>
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div className="min-w-0">
-            <h1 className="text-4xl font-bold tracking-tight break-words">{group.name}</h1>
-            <p className="mt-1.5 text-zinc-400">
-              {members.length} {members.length === 1 ? "member" : "members"} · {upcomingCount}{" "}
-              upcoming · you&apos;re {YOU_ARE[myRole]}
+        <div className="mt-4 flex flex-wrap items-center gap-4">
+          <GroupBadge id={group.id} name={group.name} size={64} />
+          <div className="min-w-0 flex-1">
+            <h1 className="text-3xl font-bold tracking-tight break-words sm:text-[2.1rem]">
+              {group.name}
+            </h1>
+            <p className="mt-1 text-sm text-zinc-400">
+              {upcomingCount} {upcomingCount === 1 ? "deadline" : "deadlines"} · {members.length}{" "}
+              {members.length === 1 ? "member" : "members"}
             </p>
-            {group.description && <p className="mt-2 text-zinc-300">{group.description}</p>}
           </div>
-          <div className="flex items-center gap-2.5">
-            <OpenSheetButton
-              target="new-event"
-              className={`btn min-h-11 px-5 ${spotlight ? "" : "btn-primary"}`}
-            >
-              <svg
-                aria-hidden="true"
-                width="18"
-                height="18"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.5"
-                strokeLinecap="round"
-              >
-                <path d="M12 5v14M5 12h14" />
-              </svg>
-              New event
+          <div className="flex items-center gap-2">
+            <OpenSheetButton target="new-event" className="btn btn-primary px-6">
+              New deadline
             </OpenSheetButton>
             <MoreMenu label="Group options" items={menu} />
           </div>
         </div>
-      </div>
+        {group.description && <p className="mt-4 text-zinc-300">{group.description}</p>}
 
-      {errorMessage && (
-        <p
-          role="alert"
-          className="rounded-2xl border border-amber-300/40 bg-amber-300/10 px-4 py-3 text-sm text-amber-100"
-        >
-          {errorMessage}
-        </p>
-      )}
+        {errorMessage && (
+          <p
+            role="alert"
+            className="mt-6 rounded-2xl border border-amber-300/40 bg-amber-300/10 px-4 py-3 text-sm text-amber-100"
+          >
+            {errorMessage}
+          </p>
+        )}
 
-      {spotlight ? (
-        <section
-          aria-labelledby="spotlight-title"
-          className="glass relative overflow-hidden border-spray/45! p-6 sm:p-8"
-        >
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -top-24 -right-20 size-72 rounded-full bg-spray opacity-[.16] blur-[80px]"
-          />
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -bottom-28 -left-16 size-72 rounded-full bg-accent opacity-[.10] blur-[80px]"
-          />
-          <p className="text-xs font-semibold tracking-[0.12em] text-[#ff8cc4] uppercase">
-            Next deadline
-          </p>
-          <h2 id="spotlight-title" className="mt-2 text-3xl font-bold tracking-tight break-words">
-            <Link href={`/groups/${group.id}/events/${spotlight.id}`} className="hover:text-accent">
-              {spotlight.title}
-            </Link>
-          </h2>
-          <p className="mt-1.5 text-zinc-400">
-            {formatInZone(spotlight.deadline_at, timezone)}
-            {categoryLabel(spotlight.category) && ` · ${categoryLabel(spotlight.category)}`}
-          </p>
-          <div className="mt-6 flex flex-wrap items-end justify-between gap-5">
-            <p
-              className={`text-4xl font-bold tracking-tight sm:text-5xl ${isDueSoon(spotlight.deadline_at, nowIso) ? "text-spray" : ""}`}
-            >
-              <Countdown deadline={spotlight.deadline_at} nowIso={nowIso} accentSeconds />
-            </p>
-            <div className="w-full sm:w-64">
-              <MarkDoneButton
-                groupId={group.id}
-                eventId={spotlight.id}
-                done={meDoneWith(spotlight)}
-                markDone={markDone}
-                undoDone={undoDone}
-                back="group"
-              />
-            </div>
-          </div>
-          <div className="mt-6 flex items-center gap-3.5">
-            <div
-              className="h-2 flex-1 overflow-hidden rounded-full bg-white/10"
-              role="progressbar"
-              aria-label="Members done"
-              aria-valuemin={0}
-              aria-valuemax={members.length}
-              aria-valuenow={spotlight.completions.length}
-            >
-              <div
-                className="h-full rounded-full bg-accent shadow-[0_0_14px_rgb(198_255_61/0.5)]"
-                style={{
-                  width: `${Math.min(100, Math.round((spotlight.completions.length / members.length) * 100))}%`,
-                }}
-              />
-            </div>
-            <span className="text-sm whitespace-nowrap text-zinc-300">
-              {spotlight.completions.length} of {members.length} done
-            </span>
-            <Link
-              href={`/groups/${group.id}/events/${spotlight.id}`}
-              className="text-sm font-semibold whitespace-nowrap text-accent hover:underline"
-            >
-              Open ›
-            </Link>
-          </div>
-        </section>
-      ) : (
-        <div className="border-y border-white/10 py-10 text-center">
-          <p className="text-lg font-bold">No upcoming deadlines</p>
-          <p className="mt-1 text-zinc-400">
-            Add one with New event. Everyone gets reminded until they tick it off.
-          </p>
-        </div>
-      )}
-
-      {later.length > 0 && (
-        <section aria-labelledby="later-heading">
-          <div className="flex items-baseline justify-between gap-2">
-            <h2
-              id="later-heading"
-              className="text-xs font-semibold tracking-[0.12em] text-zinc-400 uppercase"
-            >
-              Later
-            </h2>
-            <span className="text-xs text-zinc-400">Times in {timezone}</span>
-          </div>
-          <ul className="mt-1 flex flex-col divide-y divide-white/[0.07]">
-            {later.map((e) => {
+        {spotlight ? (
+          <ol aria-label="Deadlines" className="relative mt-8 flex flex-col gap-3.5 pl-7">
+            <span
+              aria-hidden="true"
+              className="absolute top-3 bottom-3 left-[7px] w-0.5 bg-[linear-gradient(#ff4fa3,rgb(255_255_255/0.08)_30%)]"
+            />
+            {[spotlight, ...later].map((e, i) => {
               const mine = meDoneWith(e);
+              const soon = isDueSoon(e.deadline_at, nowIso);
+              const href = `/groups/${group.id}/events/${e.id}`;
+              const done = `${e.completions.length} of ${members.length} done`;
               return (
-                <li key={e.id}>
-                  <Link
-                    href={`/groups/${group.id}/events/${e.id}`}
-                    className="-mx-3 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 rounded-2xl px-3 py-4 transition-colors hover:bg-white/[0.04] sm:grid-cols-[minmax(0,1fr)_10rem_auto]"
-                  >
-                    <span className="min-w-0">
-                      <span className="block truncate font-bold">{e.title}</span>
-                      <span className="block truncate text-[13px] text-zinc-400">
-                        {formatInZone(e.deadline_at, timezone)}
+                <li key={e.id} className="relative">
+                  <span
+                    aria-hidden="true"
+                    className={`absolute top-6 rounded-full ${
+                      i === 0
+                        ? "-left-7 size-4 bg-spray shadow-[0_0_0_5px_rgb(255_79_163/0.18)]"
+                        : mine
+                          ? "-left-[26px] size-3 bg-accent"
+                          : "-left-[26px] size-3 border-2 border-zinc-600 bg-[#0a0a0d]"
+                    }`}
+                  />
+                  {i === 0 ? (
+                    <Link
+                      href={href}
+                      className="panel panel-pink flex flex-wrap items-center gap-x-5 gap-y-3 rounded-[1.4rem] px-5 py-5 transition-colors hover:border-spray/50 sm:px-6"
+                    >
+                      <span className="min-w-0 flex-1">
+                        <span className="eyebrow block text-spray">
+                          {dayLabel(e.deadline_at, timezone, now)}
+                          {categoryLabel(e.category) ? ` · ${categoryLabel(e.category)}` : ""}
+                        </span>
+                        <span className="mt-1.5 block text-xl font-semibold break-words">
+                          {e.title}
+                        </span>
+                        <span className="mt-1 block text-[13px] text-zinc-400">
+                          {mine ? "✓ You're done · " : ""}
+                          {done}
+                        </span>
                       </span>
-                    </span>
-                    <span
-                      className={`row-start-2 text-[13px] sm:row-start-auto ${mine ? "text-zinc-400" : "font-semibold text-accent"}`}
+                      <span
+                        className={`text-2xl font-semibold sm:text-[1.65rem] ${soon ? "text-spray" : "text-white"}`}
+                      >
+                        <Countdown deadline={e.deadline_at} nowIso={nowIso} />
+                      </span>
+                    </Link>
+                  ) : (
+                    <Link
+                      href={href}
+                      className="flex flex-wrap items-center gap-x-5 gap-y-1 rounded-[1.25rem] border border-white/8 bg-white/[0.04] px-5 py-4 transition-colors hover:border-white/20 sm:px-6"
                     >
-                      {e.completions.length} of {members.length} ·{" "}
-                      {mine ? "✓ you're done" : "your turn"}
-                    </span>
-                    <span
-                      className={`col-start-2 row-span-2 row-start-1 text-right font-bold whitespace-nowrap sm:col-start-auto sm:row-span-1 sm:row-start-auto ${isDueSoon(e.deadline_at, nowIso) ? "text-spray" : ""}`}
-                    >
-                      <Countdown deadline={e.deadline_at} nowIso={nowIso} short />
-                    </span>
-                  </Link>
+                      <span className="w-32 text-[13px] text-zinc-400">
+                        {dayLabel(e.deadline_at, timezone, now)}
+                      </span>
+                      <span className="min-w-0 flex-1 truncate font-medium">{e.title}</span>
+                      <span
+                        className={`text-[13px] ${mine ? "text-accent" : soon ? "font-semibold text-spray" : "text-zinc-400"}`}
+                      >
+                        {mine ? (
+                          "✓ You're done"
+                        ) : soon ? (
+                          <Countdown deadline={e.deadline_at} nowIso={nowIso} short />
+                        ) : (
+                          done
+                        )}
+                      </span>
+                    </Link>
+                  )}
                 </li>
               );
             })}
-          </ul>
-        </section>
-      )}
+          </ol>
+        ) : (
+          <div className="panel mt-8 flex flex-col items-start gap-4 p-7">
+            <p className="text-xl font-semibold">Add your first deadline</p>
+            <p className="-mt-2 text-zinc-400">
+              Everyone gets reminded until they mark it as done.
+            </p>
+            <OpenSheetButton target="new-event" className="btn btn-primary px-6">
+              Add a deadline
+            </OpenSheetButton>
+          </div>
+        )}
+        {upcomingCount > 0 && (
+          <p className="mt-4 pl-7 text-xs text-zinc-500">Times in {timezone}</p>
+        )}
+      </div>
 
-      <section aria-labelledby="crew-heading">
-        <div className="flex items-baseline justify-between gap-2">
-          <h2
-            id="crew-heading"
-            className="text-xs font-semibold tracking-[0.12em] text-zinc-400 uppercase"
-          >
-            Crew
-          </h2>
+      <aside className="panel self-start p-6 lg:mt-[5.5rem]">
+        <h2 className="eyebrow">Crew</h2>
+        <div className="mt-3.5 flex">
+          {faces.map((m, i) => (
+            <span
+              key={m.user_id}
+              className={`rounded-full border-2 border-[#16161b] ${i > 0 ? "-ml-2.5" : ""}`}
+            >
+              <Avatar kind={m.avatar} size={40} />
+            </span>
+          ))}
+          {members.length > faces.length && (
+            <span className="-ml-2.5 flex size-11 items-center justify-center rounded-full border-2 border-[#16161b] bg-[#1d1d24] text-xs text-zinc-400">
+              +{members.length - faces.length}
+            </span>
+          )}
+        </div>
+        <p className="mt-3 text-sm text-zinc-400">{roleLine}</p>
+        <div className="mt-5 flex flex-col gap-2">
+          {managesInvites && (
+            <OpenSheetButton target="invites" className="btn w-full">
+              Invite people
+            </OpenSheetButton>
+          )}
           <OpenSheetButton
             target="members"
-            className="text-sm font-semibold text-accent hover:underline"
+            className="min-h-11 rounded-full text-sm text-zinc-400 hover:text-white"
           >
-            {canChangeRole(myRole, "member") ? "Manage" : "See all"}
+            {canChangeRole(myRole, "member") ? "Members & roles ›" : "See all members ›"}
           </OpenSheetButton>
         </div>
-        <ul className="mt-3 flex flex-wrap gap-2.5">
-          {members.map((m) => (
-            <li
-              key={m.user_id}
-              className="inline-flex min-h-10 items-center gap-2 rounded-full bg-white/[0.07] py-1 pr-3.5 pl-1 text-sm"
-            >
-              <Avatar kind={m.avatar} size={30} />
-              <span className="max-w-40 truncate">{m.user_id === user.id ? "You" : m.name}</span>
-              {m.role !== "member" && (
-                <span className={m.role === "owner" ? "text-accent" : "text-[#ff8cc4]"}>
-                  · {ROLE_LABEL[m.role].toLowerCase()}
-                </span>
-              )}
-            </li>
-          ))}
-          {managesInvites && (
-            <li>
-              <OpenSheetButton
-                target="invites"
-                className="inline-flex min-h-10 items-center rounded-full border border-dashed border-accent/55 px-4 text-sm font-semibold text-accent hover:bg-accent/10"
-              >
-                + Invite
-              </OpenSheetButton>
-            </li>
-          )}
-        </ul>
-      </section>
+      </aside>
 
       <Sheet id="new-event" title="New event" wide openOnLoad={openNewEvent}>
         <EventForm
@@ -507,4 +457,13 @@ export default async function GroupPage({ params, searchParams }: PageProps<"/gr
       />
     </section>
   );
+}
+
+/** "Today · 6:00 PM", "Tomorrow · 9:30 AM", "Thu 10 Dec · 6:00 PM" in your time zone. */
+function dayLabel(iso: string, timezone: string, now: DateTime): string {
+  const at = DateTime.fromISO(iso, { zone: "utc" }).setZone(timezone);
+  const today = now.setZone(timezone).startOf("day");
+  const days = Math.round(at.startOf("day").diff(today, "days").days);
+  const day = days === 0 ? "Today" : days === 1 ? "Tomorrow" : at.toFormat("ccc d LLL");
+  return `${day} · ${at.toFormat("h:mm a")}`;
 }

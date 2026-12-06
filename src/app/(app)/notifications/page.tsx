@@ -5,6 +5,7 @@ import { DateTime } from "luxon";
 
 import { snoozeReminders } from "@/app/(app)/groups/[groupId]/events/[eventId]/actions";
 
+import { Countdown } from "@/components/events/countdown";
 import { getCurrentUser } from "@/lib/auth/current-user";
 import { getMyTimezone } from "@/lib/profiles/queries";
 import { availableSnoozes, SNOOZE_MESSAGES } from "@/lib/reminders/snooze";
@@ -16,7 +17,8 @@ import { markAllRead } from "./actions";
 export const metadata: Metadata = { title: "Reminders · SYNCORA" };
 
 /**
- * 6.4 In-app reminder list: newest first, unread highlighted, each links to its event.
+ * 6.4 In-app reminder list (glass dock, owner pick D): the most urgent unfinished reminder on
+ * top, then the rest under Today and Earlier, unread marked, each links to its event.
  * 9.3 The newest reminder of an unfinished, upcoming event can be snoozed from here.
  */
 export default async function NotificationsPage({
@@ -70,18 +72,31 @@ export default async function NotificationsPage({
     if (choices.length > 0) snoozable.set(n.id, choices);
   }
 
+  // Glass dock (owner pick D): the most urgent unfinished reminder gets the big pink card.
+  const hero = items.find(
+    (n) => n.kind === "reminder" && n.event_id && n.events && !doneIds.has(n.event_id),
+  );
+  const rest = items.filter((n) => n.id !== hero?.id);
+  const startOfToday = now.setZone(timezone).startOf("day");
+  const isToday = (iso: string) => DateTime.fromISO(iso, { zone: "utc" }) >= startOfToday;
+  const sections = [
+    { key: "today", title: "Today", rows: rest.filter((n) => isToday(n.created_at)) },
+    { key: "earlier", title: "Earlier", rows: rest.filter((n) => !isToday(n.created_at)) },
+  ].filter((x) => x.rows.length > 0);
+  const heroChoices = hero ? snoozable.get(hero.id) : undefined;
+
   return (
-    <section className="mx-auto flex w-full max-w-3xl flex-col gap-5">
+    <section className="mx-auto flex w-full max-w-[56rem] flex-col gap-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-4xl font-bold tracking-tight">Reminders</h1>
+          <h1 className="text-4xl font-bold tracking-tight sm:text-[2.4rem]">Reminders</h1>
           <p className="mt-1 text-sm text-zinc-400">
             {unread > 0 ? `${unread} unread` : "You're all caught up."}
           </p>
         </div>
         {unread > 0 && (
           <form action={markAllRead}>
-            <button type="submit" className="btn min-h-10 px-4 text-sm">
+            <button type="submit" className="btn bg-white/[0.04] px-5">
               Mark all as read
             </button>
           </form>
@@ -89,87 +104,154 @@ export default async function NotificationsPage({
       </div>
 
       {snoozeMessage && (
-        <p role="status" className="glass rounded-2xl! px-4 py-3 text-sm">
+        <p role="status" className="panel rounded-2xl px-4 py-3 text-sm">
           {snoozeMessage}
         </p>
       )}
 
       {items.length === 0 ? (
-        <p className="glass p-6 text-center text-zinc-400">
-          No reminders yet. They appear here at the times set on each event.
+        <p className="panel p-8 text-center text-zinc-400">
+          No reminders yet. They appear here at the times set on each deadline.
         </p>
       ) : (
-        <ul className="flex flex-col gap-3">
-          {items.map((n) => {
-            const content = (
-              <div className="flex items-start gap-3.5 p-4">
-                <span
-                  aria-hidden
-                  className={`mt-2 size-2.5 shrink-0 rounded-full ${n.read_at ? "bg-white/15" : "bg-accent shadow-[0_0_10px_rgb(198_255_61/0.7)]"}`}
-                />
-                <div className="flex min-w-0 flex-1 flex-col gap-1">
-                  <p className={`truncate ${n.read_at ? "text-zinc-300" : "font-bold"}`}>
-                    {n.kind === "update" && (
-                      <span className="mr-2 rounded-full bg-spray/16 px-2 py-0.5 text-xs font-semibold text-[#ff8cc4]">
-                        Update
-                      </span>
-                    )}
-                    {n.kind === "digest" && (
-                      <span className="mr-2 rounded-full bg-white/10 px-2 py-0.5 text-xs font-semibold text-zinc-200">
-                        Weekly
-                      </span>
-                    )}
-                    {n.title}
-                    {!n.read_at && <span className="sr-only"> (unread)</span>}
-                  </p>
-                  <p className="text-sm text-zinc-400">
-                    {n.body}
-                    {n.events?.deadline_at && ` · ${formatInZone(n.events.deadline_at, timezone)}`}
-                  </p>
-                  <p className="text-xs text-zinc-500">{formatRelative(n.created_at)}</p>
-                </div>
+        <>
+          {hero && hero.events && (
+            <section
+              aria-label="Most urgent"
+              className="panel panel-pink flex flex-wrap items-center gap-x-6 gap-y-4 rounded-[1.75rem] p-6"
+            >
+              <div className="min-w-0 flex-1 basis-72">
+                <p className="eyebrow text-spray">
+                  Due {formatInZone(hero.events.deadline_at, timezone)}
+                </p>
+                <p className="mt-2 text-xl font-semibold break-words">{hero.title}</p>
+                <p className="mt-1 text-sm text-zinc-400">{hero.body}</p>
               </div>
-            );
-            const choices = snoozable.get(n.id);
-            return (
-              <li
-                key={n.id}
-                className={`glass overflow-hidden ${n.read_at ? "opacity-80" : "border-accent/30!"}`}
-              >
-                {n.link ? (
-                  <Link href={n.link} className="block rounded-[inherit] hover:bg-white/4">
-                    {content}
+              <p className="text-2xl font-semibold text-spray">
+                <Countdown deadline={hero.events.deadline_at} nowIso={nowIso} short />
+              </p>
+              <div className="flex flex-col items-stretch gap-1.5">
+                {hero.link && (
+                  <Link href={hero.link} className="btn btn-primary px-6">
+                    Open deadline
                   </Link>
-                ) : (
-                  content
                 )}
-                {choices && n.events && n.event_id && (
-                  <form
-                    action={snoozeReminders}
-                    className="flex flex-wrap items-center gap-2 px-4 pb-4 pl-10 text-sm"
-                  >
-                    <input type="hidden" name="groupId" value={n.events.group_id} />
-                    <input type="hidden" name="eventId" value={n.event_id} />
-                    <input type="hidden" name="back" value="notifications" />
-                    <span className="text-zinc-400">Snooze:</span>
-                    {choices.map((c) => (
-                      <button
-                        key={c.option}
-                        type="submit"
-                        name="option"
-                        value={c.option}
-                        className="btn min-h-9 px-3.5 text-xs"
-                      >
-                        {c.label}
-                      </button>
-                    ))}
-                  </form>
+                {heroChoices && hero.event_id && (
+                  <details>
+                    <summary className="flex min-h-9 cursor-pointer list-none items-center justify-center text-[13px] text-zinc-300 [&::-webkit-details-marker]:hidden">
+                      Snooze
+                    </summary>
+                    <SnoozeForm
+                      groupId={hero.events.group_id}
+                      eventId={hero.event_id}
+                      choices={heroChoices}
+                    />
+                  </details>
                 )}
-              </li>
-            );
-          })}
-        </ul>
+              </div>
+            </section>
+          )}
+
+          {sections.length > 0 && (
+            <div className="panel rounded-[1.75rem] px-5 py-2 sm:px-7">
+              {sections.map((section) => (
+                <section key={section.key} aria-labelledby={`n-${section.key}`}>
+                  <h2 id={`n-${section.key}`} className="eyebrow mt-4 mb-1">
+                    {section.title}
+                  </h2>
+                  <ul className="flex flex-col divide-y divide-white/[0.07]">
+                    {section.rows.map((n) => {
+                      const choices = snoozable.get(n.id);
+                      const content = (
+                        <span className="flex items-center gap-3.5 py-3.5">
+                          <span className="min-w-0 flex-1">
+                            <span
+                              className={`block truncate ${n.read_at ? "text-zinc-300" : "font-semibold"}`}
+                            >
+                              {n.kind === "update" && (
+                                <span className="mr-2 rounded-full bg-spray/16 px-2 py-0.5 text-xs font-semibold text-[#ff8cc4]">
+                                  Update
+                                </span>
+                              )}
+                              {n.kind === "digest" && (
+                                <span className="mr-2 rounded-full bg-white/10 px-2 py-0.5 text-xs font-semibold text-zinc-200">
+                                  Weekly
+                                </span>
+                              )}
+                              {n.title}
+                              {!n.read_at && <span className="sr-only"> (unread)</span>}
+                            </span>
+                            <span className="mt-0.5 block truncate text-[13px] text-zinc-400">
+                              {n.body}
+                            </span>
+                          </span>
+                          <span className="shrink-0 text-[13px] text-zinc-500">
+                            {formatRelative(n.created_at)}
+                          </span>
+                          <span
+                            aria-hidden="true"
+                            className={`size-2 shrink-0 rounded-full ${n.read_at ? "bg-transparent" : "bg-accent"}`}
+                          />
+                        </span>
+                      );
+                      return (
+                        <li key={n.id}>
+                          {n.link ? (
+                            <Link href={n.link} className="block hover:text-white">
+                              {content}
+                            </Link>
+                          ) : (
+                            content
+                          )}
+                          {choices && n.events && n.event_id && (
+                            <div className="-mt-1 pb-3.5">
+                              <SnoozeForm
+                                groupId={n.events.group_id}
+                                eventId={n.event_id}
+                                choices={choices}
+                              />
+                            </div>
+                          )}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </section>
+              ))}
+            </div>
+          )}
+        </>
       )}
     </section>
+  );
+}
+
+function SnoozeForm({
+  groupId,
+  eventId,
+  choices,
+}: {
+  groupId: string;
+  eventId: string;
+  choices: ReturnType<typeof availableSnoozes>;
+}) {
+  return (
+    <form action={snoozeReminders} className="flex flex-wrap items-center gap-2 text-sm">
+      <input type="hidden" name="groupId" value={groupId} />
+      <input type="hidden" name="eventId" value={eventId} />
+      <input type="hidden" name="back" value="notifications" />
+      <span className="text-zinc-400">Snooze:</span>
+      {choices.map((c) => (
+        <button
+          key={c.option}
+          type="submit"
+          name="option"
+          value={c.option}
+          className="btn min-h-9 px-3.5 text-xs"
+        >
+          {c.label}
+        </button>
+      ))}
+    </form>
   );
 }

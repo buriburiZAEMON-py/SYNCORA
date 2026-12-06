@@ -54,6 +54,31 @@ body {
     -webkit-backdrop-filter: blur(24px) saturate(170%);
   }
 
+  /* Glass dock (owner pick D, 2026-12-06): lighter floating panels for the signed-in pages.
+     .glass above stays as it is for the login page. */
+  .panel {
+    border: 1px solid rgb(255 255 255 / 0.09);
+    border-radius: 1.5rem;
+    background-color: rgb(255 255 255 / 0.045);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+  }
+  .panel-lime {
+    border-color: rgb(255 255 255 / 0.1);
+    background: linear-gradient(160deg, rgb(198 255 61 / 0.14), rgb(255 255 255 / 0.03) 55%);
+  }
+  .panel-pink {
+    border-color: rgb(255 79 163 / 0.28);
+    background: linear-gradient(120deg, rgb(255 79 163 / 0.12), rgb(255 255 255 / 0.03) 60%);
+  }
+  .eyebrow {
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: #8b8b95;
+  }
+
   .btn {
     display: inline-flex;
     min-height: 2.75rem;

@@ -4,7 +4,10 @@ import { redirect } from "next/navigation";
 import { CalendarFeedSettings } from "@/components/calendar/calendar-feed-settings";
 import { GoogleCalendarCard } from "@/components/calendar/google-calendar-card";
 import { InstallApp } from "@/components/pwa/install-app";
+import { LogoutButton } from "@/components/pwa/logout-button";
 import { PushSettings } from "@/components/pwa/push-settings";
+import { Avatar } from "@/components/ui/avatar";
+import { OpenSheetButton, Sheet } from "@/components/ui/sheet";
 import { avatarFor } from "@/lib/profiles/avatars";
 import { getCurrentUser } from "@/lib/auth/current-user";
 import { isGoogleCalendarConfigured } from "@/lib/env.server";
@@ -21,13 +24,15 @@ import {
   updateDigestSettings,
   updateProfile,
 } from "./actions";
+import { signOut } from "../actions";
 import { ProfileForm } from "./profile-form";
 
 export const metadata: Metadata = { title: "Profile · SYNCORA" };
 
 /**
- * Profile (9B.2, replaces Settings): name + avatar, push per device (7.4), weekly summary
- * (9.4), Google Calendar (8.3), calendar feed (8.2), install.
+ * Profile (glass dock, owner pick D, 2026-12-06): a grid of tiles, each with its status;
+ * the settings open in sheets. Name + avatar, push per device (7.4), weekly summary (9.4),
+ * Google Calendar (8.3), calendar feed (8.2), install, log out.
  */
 export default async function SettingsPage({
   searchParams,
@@ -106,91 +111,186 @@ export default async function SettingsPage({
     added: formatRelative(d.created_at),
   }));
 
-  return (
-    <section className="mx-auto flex w-full max-w-3xl flex-col gap-5">
-      <h1 className="text-4xl font-bold tracking-tight">Profile</h1>
+  // RLS: your own memberships.
+  const { count: groupCount } = await supabase
+    .from("memberships")
+    .select("group_id", { count: "exact", head: true })
+    .eq("user_id", user.id);
 
-      {profileMessage && (
-        <p role="status" className="glass rounded-2xl! px-4 py-3 text-sm">
-          {profileMessage}
+  const onDevices = devices.filter((d) => d.enabled).length;
+  const calendarStatus =
+    google?.status === "active"
+      ? "Google Calendar connected"
+      : google?.status === "needs_reconnect"
+        ? "Google Calendar needs reconnecting"
+        : feed
+          ? "Calendar link is on"
+          : "Not connected";
+  const calendarDetail =
+    google?.status === "active" && google.last_synced_at
+      ? `Synced ${formatRelative(google.last_synced_at)}`
+      : "Google, Apple, Outlook and others";
+  const myAvatar = avatarFor(user.id, me.avatar_key);
+  const TILE = "panel flex min-h-48 flex-col p-6";
+
+  return (
+    <section className="flex flex-col gap-6">
+      <h1 className="text-4xl font-bold tracking-tight sm:text-[2.4rem]">Profile</h1>
+
+      {(profileMessage || digestMessage) && (
+        <p role="status" className="panel rounded-2xl px-4 py-3 text-sm">
+          {profileMessage ?? digestMessage}
         </p>
       )}
-      <ProfileForm
-        name={me.display_name}
-        avatar={avatarFor(user.id, me.avatar_key)}
-        action={updateProfile}
-      />
 
-      <div className="grid gap-5 md:grid-cols-2">
-        <section className="glass flex flex-col gap-3 p-5" aria-labelledby="notifications-heading">
-          <h2 id="notifications-heading" className="text-lg font-semibold">
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+        <section
+          aria-labelledby="me-heading"
+          className="panel panel-lime flex flex-col items-center justify-center rounded-[1.75rem] p-7 text-center md:row-span-2"
+        >
+          <span className="rounded-full shadow-[0_20px_50px_rgb(198_255_61/0.2)]">
+            <Avatar kind={myAvatar} size={110} />
+          </span>
+          <h2 id="me-heading" className="mt-4 text-2xl font-bold break-words">
+            {me.display_name || "You"}
+          </h2>
+          <p className="mt-1 text-sm text-zinc-400">
+            In {groupCount ?? 0} {groupCount === 1 ? "group" : "groups"} · {profile.timezone}
+          </p>
+          <OpenSheetButton target="edit-profile" className="btn mt-5 bg-white/[0.04] px-5">
+            Edit name &amp; avatar
+          </OpenSheetButton>
+        </section>
+
+        <section aria-labelledby="notifications-heading" className={TILE}>
+          <h2 id="notifications-heading" className="text-[17px] font-semibold">
             Notifications
           </h2>
-          <PushSettings
-            devices={devices}
-            setDeviceEnabled={setDeviceEnabled}
-            removeDevice={removeDevice}
-          />
+          <span className="flex-1" />
+          <p className="mt-6 text-2xl font-semibold">
+            {onDevices === 0 ? "Off" : `${onDevices} ${onDevices === 1 ? "device" : "devices"}`}
+          </p>
+          <OpenSheetButton
+            target="notifications"
+            className="mt-1 self-start text-[13px] text-zinc-300 underline hover:text-white"
+          >
+            {onDevices === 0 ? "Turn on" : "Manage"}
+          </OpenSheetButton>
         </section>
 
-        <section className="glass flex flex-col gap-3 p-5" aria-labelledby="summary-heading">
-          <h2 id="summary-heading" className="text-lg font-semibold">
+        <section aria-labelledby="summary-heading" className={TILE}>
+          <h2 id="summary-heading" className="text-[17px] font-semibold">
             Weekly summary
           </h2>
-          <p className="text-sm text-zinc-400">
-            What&apos;s due in the next 7 days, once a week ({profile.timezone}).
+          <span className="flex-1" />
+          <p className="mt-6 text-2xl font-semibold">
+            {profile.digest_enabled
+              ? `${DIGEST_DAYS[profile.digest_day - 1] ?? "Weekly"}s, ${hourLabel(profile.digest_hour)}`
+              : "Off"}
           </p>
-          {digestMessage && (
-            <p role="status" className="rounded-xl bg-white/8 px-3 py-2 text-sm">
-              {digestMessage}
-            </p>
-          )}
-          <form action={updateDigestSettings} className="flex flex-col gap-3 text-sm">
-            <label className="flex min-h-11 items-center gap-2.5">
-              <input
-                type="checkbox"
-                name="enabled"
-                defaultChecked={profile.digest_enabled}
-                className="size-4 accent-accent"
-              />
-              Send me a weekly summary
-            </label>
-            <div className="flex flex-wrap items-end gap-2">
-              <label className="flex flex-[1_1_7rem] flex-col gap-1 text-zinc-300">
-                Day
-                <select name="day" defaultValue={profile.digest_day} className="field">
-                  {DIGEST_DAYS.map((name, i) => (
-                    <option key={name} value={i + 1}>
-                      {name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="flex flex-[1_1_6rem] flex-col gap-1 text-zinc-300">
-                Time
-                <select name="hour" defaultValue={profile.digest_hour} className="field">
-                  {hours.map((h) => (
-                    <option key={h} value={h}>
-                      {hourLabel(h)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <button
-                type="submit"
-                className="btn border-white bg-white text-[#141418] hover:bg-zinc-200"
-              >
-                Save
-              </button>
-            </div>
-          </form>
+          <OpenSheetButton
+            target="summary"
+            className="mt-1 self-start text-[13px] text-zinc-300 underline hover:text-white"
+          >
+            Change
+          </OpenSheetButton>
         </section>
+
+        <section aria-labelledby="calendar-heading" className={TILE}>
+          <h2 id="calendar-heading" className="text-[17px] font-semibold">
+            Calendar
+          </h2>
+          <span className="flex-1" />
+          <p className="mt-6 flex items-center gap-2 font-medium">
+            <span
+              aria-hidden="true"
+              className={`size-2 rounded-full ${google?.status === "active" || feed ? "bg-accent" : "bg-zinc-600"}`}
+            />
+            {calendarStatus}
+          </p>
+          <p className="mt-1 text-[13px] text-zinc-400">{calendarDetail}</p>
+          <OpenSheetButton
+            target="calendar"
+            className="mt-1 self-start text-[13px] text-zinc-300 underline hover:text-white"
+          >
+            Manage
+          </OpenSheetButton>
+        </section>
+
+        <div className="grid gap-4">
+          <section
+            aria-labelledby="install-heading"
+            className="panel flex flex-col gap-2 p-5 [@media(display-mode:standalone)]:hidden"
+          >
+            <h2 id="install-heading" className="font-semibold">
+              Install the app
+            </h2>
+            <InstallApp />
+          </section>
+          <LogoutButton
+            action={signOut}
+            className="min-h-14 w-full rounded-3xl border border-[#ff8a8a]/25 bg-[#ff8a8a]/5 font-medium text-[#ff8a8a] hover:bg-[#ff8a8a]/10"
+          />
+        </div>
       </div>
 
-      <section className="glass flex flex-col gap-3 p-5" aria-labelledby="calendar-heading">
-        <h2 id="calendar-heading" className="text-lg font-semibold">
-          Calendar
-        </h2>
+      <Sheet id="edit-profile" title="Name & avatar" wide openOnLoad={profileResult === "invalid"}>
+        <ProfileForm name={me.display_name} avatar={myAvatar} action={updateProfile} />
+      </Sheet>
+
+      <Sheet id="notifications" title="Notifications" wide>
+        <PushSettings
+          devices={devices}
+          setDeviceEnabled={setDeviceEnabled}
+          removeDevice={removeDevice}
+        />
+      </Sheet>
+
+      <Sheet
+        id="summary"
+        title="Weekly summary"
+        description={`What's due in the next 7 days, once a week (${profile.timezone}).`}
+        openOnLoad={digest === "invalid" || digest === "error"}
+      >
+        <form action={updateDigestSettings} className="flex flex-col gap-3 text-sm">
+          <label className="flex min-h-11 items-center gap-2.5">
+            <input
+              type="checkbox"
+              name="enabled"
+              defaultChecked={profile.digest_enabled}
+              className="size-4 accent-accent"
+            />
+            Send me a weekly summary
+          </label>
+          <div className="flex flex-wrap items-end gap-2">
+            <label className="flex flex-[1_1_7rem] flex-col gap-1 text-zinc-300">
+              Day
+              <select name="day" defaultValue={profile.digest_day} className="field">
+                {DIGEST_DAYS.map((name, i) => (
+                  <option key={name} value={i + 1}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="flex flex-[1_1_6rem] flex-col gap-1 text-zinc-300">
+              Time
+              <select name="hour" defaultValue={profile.digest_hour} className="field">
+                {hours.map((h) => (
+                  <option key={h} value={h}>
+                    {hourLabel(h)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <button type="submit" className="btn btn-primary mt-2 min-h-12 w-full">
+            Save
+          </button>
+        </form>
+      </Sheet>
+
+      <Sheet id="calendar" title="Calendar" wide openOnLoad={typeof calendar === "string"}>
         <GoogleCalendarCard
           configured={isGoogleCalendarConfigured()}
           link={
@@ -220,17 +320,7 @@ export default async function SettingsPage({
           createCalendarFeed={createCalendarFeed}
           revokeCalendarFeed={revokeCalendarFeed}
         />
-      </section>
-
-      <section className="glass flex flex-col gap-3 p-5" aria-labelledby="install-heading">
-        <h2 id="install-heading" className="text-lg font-semibold">
-          Install the app
-        </h2>
-        <p className="text-sm text-zinc-400">
-          Open SYNCORA like an app, full screen, from your home screen or desktop.
-        </p>
-        <InstallApp />
-      </section>
+      </Sheet>
     </section>
   );
 }
