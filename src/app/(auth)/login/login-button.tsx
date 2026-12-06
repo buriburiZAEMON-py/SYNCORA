@@ -51,7 +51,7 @@ export function LoginButton({ next }: { next: string }) {
   }
 
   return (
-    <div className="mt-2 flex w-full flex-col gap-2">
+    <div className="mt-5 flex w-full flex-col gap-2">
       <button
         type="button"
         onClick={signIn}

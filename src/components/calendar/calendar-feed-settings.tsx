@@ -44,9 +44,9 @@ export function CalendarFeedSettings({ active, createCalendarFeed, revokeCalenda
   return (
     <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-4 flex flex-col gap-3">
       <p className="text-sm text-zinc-400">
-        Add all your group deadlines to Google Calendar, Apple Calendar or Outlook. Your calendar
-        keeps them up to date and alerts you at your reminder times, even without notifications on
-        this device.
+        Add all your group deadlines to Apple Calendar, Outlook or any other calendar app. Your
+        calendar keeps them up to date and alerts you at your reminder times, even without
+        notifications on this device.
       </p>
 
       {active ? (

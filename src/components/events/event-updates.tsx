@@ -154,7 +154,7 @@ export function EventUpdates({
     <section
       id="updates"
       aria-labelledby="updates-heading"
-      className="flex scroll-mt-24 flex-col gap-5"
+      className="flex h-[32rem] scroll-mt-24 flex-col gap-4 lg:h-full"
     >
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h2 id="updates-heading" className="flex items-center gap-2.5 text-2xl font-bold">
@@ -178,46 +178,12 @@ export function EventUpdates({
         </p>
       )}
 
-      {canPostUpdate(myRole) && (
-        <form
-          action={actions.postUpdate}
-          className="flex flex-col gap-2.5 rounded-[22px] border border-accent/30 bg-[linear-gradient(135deg,rgb(198_255_61/0.10),rgb(20_20_26/0.6)_55%,rgb(255_79_163/0.10))] p-3.5"
-        >
-          <Hidden groupId={groupId} eventId={eventId} />
-          <label htmlFor="new-update" className="sr-only">
-            Post an update
-          </label>
-          <textarea
-            id="new-update"
-            name="body"
-            required
-            maxLength={UPDATE_MAX}
-            rows={2}
-            placeholder="Write an update for the crew… (a link, a change, a heads-up)"
-            className="field resize-none border-white/12 bg-black/35 py-2.5 text-[15px]"
-          />
-          <div className="flex items-center justify-between gap-3">
-            <span className="text-xs text-zinc-400">
-              Text and links, up to {UPDATE_MAX} characters. Everyone is notified.
-            </span>
-            <button type="submit" className="btn btn-primary shrink-0 px-5">
-              Post
-            </button>
-          </div>
-        </form>
-      )}
-
       {updates.length === 0 ? (
-        <div className="rounded-[22px] border border-dashed border-white/15 px-5 py-10 text-center">
-          <p className="font-semibold">No updates yet</p>
-          <p className="mt-1 text-sm text-zinc-400">
-            {canPostUpdate(myRole)
-              ? "Share a link or a heads-up. Everyone gets a notification."
-              : "News from the owner and admins shows up here."}
-          </p>
-        </div>
+        // Nothing posted yet: keep the space calm and empty.
+        <div className="min-h-0 flex-1" />
       ) : (
-        <ol className="flex flex-col gap-6">
+        // The thread scrolls inside the fixed-height box.
+        <ol className="-mr-2 flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto overscroll-contain pr-2">
           {updates.map((u, index) => {
             const counts = new Map<string, number>();
             for (const r of u.reactions) counts.set(r.reaction, (counts.get(r.reaction) ?? 0) + 1);
@@ -444,9 +410,52 @@ export function EventUpdates({
           })}
         </ol>
       )}
-      <p className="text-xs text-zinc-500">
-        Right-click or long-press a message to edit, delete or react to a reply.
-      </p>
+      {updates.length > 0 && (
+        <p className="text-xs text-zinc-500">
+          Right-click a message to edit, delete or react to a reply.
+        </p>
+      )}
+      {/* The post box sits at the bottom, like a chat. */}
+      {canPostUpdate(myRole) && (
+        <form
+          action={actions.postUpdate}
+          className="flex shrink-0 items-end gap-2 rounded-[26px] border border-accent/30 bg-black/30 py-1.5 pr-1.5 pl-4"
+        >
+          <Hidden groupId={groupId} eventId={eventId} />
+          <label htmlFor="new-update" className="sr-only">
+            Post an update (text and links, up to {UPDATE_MAX} characters; everyone is notified)
+          </label>
+          {/* One line that grows while typing (field-sizing), up to about five lines. */}
+          <textarea
+            id="new-update"
+            name="body"
+            required
+            maxLength={UPDATE_MAX}
+            rows={1}
+            placeholder="Write an update for the crew…"
+            className="max-h-32 min-h-11 min-w-0 flex-1 resize-none bg-transparent py-2.5 text-[15px] text-zinc-100 placeholder:text-zinc-500 focus:outline-none [field-sizing:content]"
+          />
+          <button
+            type="submit"
+            aria-label="Post update"
+            className="btn btn-primary flex size-11 shrink-0 items-center justify-center p-0"
+          >
+            <svg
+              aria-hidden="true"
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M4 12l16-8-6 16-3-7z" />
+            </svg>
+          </button>
+        </form>
+      )}
     </section>
   );
 }

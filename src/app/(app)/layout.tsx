@@ -36,39 +36,43 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
   const name = profile?.display_name.trim() || "You";
 
   return (
-    <div className="relative isolate flex min-h-dvh flex-1 flex-col overflow-x-clip bg-[radial-gradient(ellipse_at_50%_0%,#24242e_0%,#131317_55%,#0b0b0e_100%)]">
+    <div className="relative isolate flex min-h-dvh flex-1 flex-col overflow-x-clip bg-[#0a0a0d]">
       <AppPortal />
+      {/* Glass dock (owner pick D): a lime glow top-left and a pink one bottom-right. */}
       <div aria-hidden="true" className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
-        <div className="absolute -top-24 -right-32 size-[34rem] rounded-full bg-accent opacity-[.12] blur-[120px]" />
-        <div className="absolute top-[55%] -left-40 size-[30rem] rounded-full bg-spray opacity-[.11] blur-[120px]" />
+        <div className="absolute -top-56 -left-48 size-[44rem] rounded-full bg-accent opacity-[.10] blur-[140px]" />
+        <div className="absolute -right-48 -bottom-56 size-[44rem] rounded-full bg-spray opacity-[.10] blur-[140px]" />
       </div>
 
-      <header className="sticky top-0 z-30 border-b border-white/12 bg-[linear-gradient(180deg,rgb(30_30_38/0.82),rgb(18_18_23/0.72))] shadow-[inset_0_-1px_0_rgb(255_255_255/0.04)] backdrop-blur-xl backdrop-saturate-150">
-        <div className="flex min-h-16 items-center justify-between gap-3 px-4 sm:min-h-[4.5rem] sm:px-7">
-          <Link
-            href="/groups"
-            className="flex items-center gap-2.5 rounded-xl"
-            aria-label="SYNCORA, go to your groups"
+      <header className="mx-auto flex w-full max-w-[70rem] items-center justify-between gap-2 px-4 pt-4 sm:px-6 sm:pt-6">
+        <Link
+          href="/groups"
+          className="flex items-center gap-2.5 rounded-xl sm:w-52"
+          aria-label="SYNCORA, go to your groups"
+        >
+          <SprayMark size={34} />
+          <span
+            className="hidden font-display text-lg tracking-[0.05em] text-white lg:inline"
+            aria-hidden="true"
           >
-            <SprayMark size={38} />
-            <span className="hidden font-display text-2xl text-white sm:inline" aria-hidden="true">
-              SYNCORA<span className="text-accent">.</span>
-            </span>
-          </Link>
-          <nav aria-label="Main" className="flex items-center gap-1">
-            <MainNav unread={unread ?? 0} />
-            <div className="ml-1.5 sm:ml-2">
-              <AccountMenu
-                name={name}
-                avatar={avatarFor(user.id, profile?.avatar_key)}
-                signOut={signOut}
-              />
-            </div>
-          </nav>
+            SYNCORA
+          </span>
+        </Link>
+        <nav aria-label="Main">
+          <MainNav unread={unread ?? 0} />
+        </nav>
+        <div className="flex justify-end sm:w-52">
+          <AccountMenu
+            name={name}
+            avatar={avatarFor(user.id, profile?.avatar_key)}
+            signOut={signOut}
+          />
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:px-6 sm:py-8">{children}</main>
+      <main className="mx-auto w-full max-w-[70rem] flex-1 px-4 py-7 sm:px-6 sm:py-10">
+        {children}
+      </main>
     </div>
   );
 }

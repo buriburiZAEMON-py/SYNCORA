@@ -5,6 +5,7 @@ import { parseLocalDeadline } from "@/lib/time/deadline";
 import {
   createEventSchema,
   MAX_DEADLINE_YEARS_AHEAD,
+  resolveCategory,
   updateEventSchema,
 } from "@/lib/validation/events";
 
@@ -28,6 +29,7 @@ function fields(formData: FormData) {
     deadlineLocal: formData.get("deadlineLocal"),
     offsets: formData.getAll("offsets"),
     category: formData.get("category") ?? "",
+    customCategory: formData.get("customCategory") ?? "",
     escalate: formData.get("escalate"),
   };
 }
@@ -49,6 +51,9 @@ export function parseEventForm(
       ? createEventSchema.safeParse(fields(formData))
       : updateEventSchema.safeParse(fields(formData));
   if (!parsed.success) return { ok: false, message: firstIssue(parsed.error) };
+
+  const category = resolveCategory(parsed.data.category, parsed.data.customCategory);
+  if (!category.ok) return { ok: false, message: category.message };
 
   const deadline = parseLocalDeadline(parsed.data.deadlineLocal, zone);
   if (!deadline.ok) {
@@ -82,7 +87,7 @@ export function parseEventForm(
       description: parsed.data.description,
       deadlineUtc: deadline.utc.toISO() ?? "",
       offsets: parsed.data.offsets,
-      category: parsed.data.category,
+      category: category.category,
       escalate: parsed.data.escalate,
     },
   };

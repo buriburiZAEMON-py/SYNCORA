@@ -30,10 +30,11 @@ describe("9.1 templates", () => {
       expect(t.offsets.length).toBeGreaterThan(0);
     }
   });
-  it("labels known categories only", () => {
+  it("labels known categories and typed-in ones", () => {
     expect(categoryLabel("exam_week")).toBe("Exam week");
     expect(categoryLabel("party")).toBeNull();
     expect(categoryLabel(null)).toBeNull();
+    expect(categoryLabel("custom:Lab report")).toBe("Lab report");
   });
 });
 

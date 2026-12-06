@@ -3,7 +3,12 @@
 import { useActionState, useState } from "react";
 
 import type { ActionResult } from "@/lib/actions";
-import { ESCALATION_SCHEDULE, EVENT_TEMPLATES } from "@/lib/events/templates";
+import {
+  CUSTOM_CATEGORY_MAX,
+  customCategoryText,
+  ESCALATION_SCHEDULE,
+  EVENT_TEMPLATES,
+} from "@/lib/events/templates";
 import { formatOffset } from "@/lib/time/deadline";
 import { REMINDER_OFFSET_OPTIONS } from "@/lib/validation/events";
 
@@ -43,7 +48,10 @@ export function EventForm({
   applyTemplates = false,
 }: Props) {
   const [state, formAction, pending] = useActionState<ActionResult | null, FormData>(action, null);
-  const [category, setCategory] = useState(defaults.category ?? "");
+  const savedCustom = customCategoryText(defaults.category);
+  const [category, setCategory] = useState(
+    savedCustom !== null ? "custom" : (defaults.category ?? ""),
+  );
   // The reminder choices shown; replaced when a template is picked while creating.
   const [preset, setPreset] = useState({
     offsets: defaults.offsets,
@@ -66,9 +74,11 @@ export function EventForm({
       {eventId && <input type="hidden" name="eventId" value={eventId} />}
 
       <label className="flex flex-col gap-1.5 text-sm text-zinc-300">
-        Type{" "}
-        <span className="text-zinc-400">
-          (optional{applyTemplates ? ", fills in suggested reminders" : ""})
+        <span>
+          Type{" "}
+          <span className="text-zinc-400">
+            (optional{applyTemplates ? ", fills in suggested reminders" : ""})
+          </span>
         </span>
         <select
           name="category"
@@ -82,8 +92,22 @@ export function EventForm({
               {t.label}
             </option>
           ))}
+          <option value="custom">Custom…</option>
         </select>
       </label>
+      {category === "custom" && (
+        <label className="flex flex-col gap-1.5 text-sm text-zinc-300">
+          Your type
+          <input
+            name="customCategory"
+            required
+            maxLength={CUSTOM_CATEGORY_MAX}
+            defaultValue={savedCustom ?? ""}
+            placeholder="Enter a type, e.g. Lab report"
+            className={inputClass}
+          />
+        </label>
+      )}
 
       <label className="flex flex-col gap-1.5 text-sm text-zinc-300">
         Title
@@ -92,12 +116,14 @@ export function EventForm({
           required
           maxLength={120}
           defaultValue={defaults.title}
-          placeholder={template?.titleHint ?? "Submit hackathon project"}
+          placeholder={template?.titleHint ?? "Enter the title"}
           className={inputClass}
         />
       </label>
       <label className="flex flex-col gap-1.5 text-sm text-zinc-300">
-        Description <span className="text-zinc-400">(optional)</span>
+        <span>
+          Description <span className="text-zinc-400">(optional)</span>
+        </span>
         <textarea
           name="description"
           maxLength={2000}

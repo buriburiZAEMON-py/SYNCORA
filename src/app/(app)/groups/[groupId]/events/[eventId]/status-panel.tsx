@@ -15,6 +15,8 @@ type Props = {
   total: number;
   canManage: boolean;
   isPast: boolean;
+  /** Shown in the "Who's done" sheet, whose title already names it. */
+  inSheet?: boolean;
 };
 
 /**
@@ -23,7 +25,8 @@ type Props = {
  * animates to its new width when someone finishes.
  */
 export function StatusPanel(props: Props) {
-  const { groupId, eventId, meId, rows, avatars, doneCount, total, canManage, isPast } = props;
+  const { groupId, eventId, meId, rows, avatars, doneCount, total, canManage, isPast, inSheet } =
+    props;
   const percent = total === 0 ? 0 : Math.round((doneCount / total) * 100);
   const hidden = (
     <>
@@ -37,7 +40,7 @@ export function StatusPanel(props: Props) {
       <div className="flex items-baseline justify-between gap-3">
         <h2
           id="done-heading"
-          className="text-xs font-semibold tracking-[0.12em] text-zinc-400 uppercase"
+          className={`text-xs font-semibold tracking-[0.12em] text-zinc-400 uppercase ${inSheet ? "sr-only" : ""}`}
         >
           Who&apos;s done
         </h2>

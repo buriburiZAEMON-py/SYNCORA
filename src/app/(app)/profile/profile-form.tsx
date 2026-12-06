@@ -22,7 +22,7 @@ export function ProfileForm({
   const [picked, setPicked] = useState<AvatarKey>(avatar);
 
   return (
-    <form action={action} className="glass flex flex-col gap-6 p-5 sm:p-6">
+    <form action={action} className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center gap-6">
         <div className="rounded-full bg-[conic-gradient(from_200deg,#c6ff3d,#ff4fa3,#c6ff3d)] p-[5px]">
           <div className="rounded-full bg-[#17171c] p-1">

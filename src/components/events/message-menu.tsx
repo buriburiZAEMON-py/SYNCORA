@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 
 import { REACTIONS } from "@/lib/updates/text";
 
@@ -177,70 +178,73 @@ export function MessageMenu({
       onPointerCancel={() => press.current && clearTimeout(press.current)}
     >
       {children}
-      {menu && (
-        <div
-          ref={menuRef}
-          role="menu"
-          aria-label={`Options for ${label.toLowerCase()}`}
-          onKeyDown={onMenuKeyDown}
-          style={{ position: "fixed", left: menu.x, top: menu.y }}
-          className="z-50 min-w-52 rounded-2xl border border-white/20 bg-[#1c1c22]/95 p-2 shadow-[inset_0_1px_0_rgb(255_255_255/0.15),0_20px_50px_rgb(0_0_0/0.55)] backdrop-blur-xl"
-        >
-          {react && (
-            <form
-              action={react.action}
-              className="mb-1.5 flex justify-between gap-0.5 border-b border-white/10 px-1 pb-2"
-            >
-              {fields}
-              {REACTIONS.map((r) => {
-                const isMine = react.mine === r.key;
-                return (
-                  <button
-                    key={r.key}
-                    type="submit"
-                    name="reaction"
-                    value={isMine ? "" : r.key}
-                    role="menuitemradio"
-                    aria-checked={isMine}
-                    aria-label={isMine ? `${r.label} (yours: remove)` : r.label}
-                    className={`flex size-9 items-center justify-center rounded-lg text-lg focus:outline-2 focus:outline-accent ${
-                      isMine ? "bg-accent/20" : "hover:bg-white/10"
-                    }`}
-                  >
-                    <span aria-hidden>{r.emoji}</span>
-                  </button>
-                );
-              })}
-            </form>
-          )}
-          {edit && (
-            <button
-              type="button"
-              role="menuitem"
-              className={itemClass}
-              onClick={() => {
-                setMenu(null);
-                setEditing(true);
-              }}
-            >
-              Edit
-            </button>
-          )}
-          {remove && (
-            <form
-              action={remove.action}
-              onSubmit={(e) => {
-                if (!window.confirm(remove.confirm)) e.preventDefault();
-              }}
-            >
-              {fields}
-              <button type="submit" role="menuitem" className={`${itemClass} text-[#ff9a9a]`}>
-                Delete
+      {/* Rendered on <body>, so a scrolling or blurred box around the message can't clip it. */}
+      {menu &&
+        createPortal(
+          <div
+            ref={menuRef}
+            role="menu"
+            aria-label={`Options for ${label.toLowerCase()}`}
+            onKeyDown={onMenuKeyDown}
+            style={{ position: "fixed", left: menu.x, top: menu.y }}
+            className="z-50 min-w-52 rounded-2xl border border-white/20 bg-[#1c1c22]/95 p-2 shadow-[inset_0_1px_0_rgb(255_255_255/0.15),0_20px_50px_rgb(0_0_0/0.55)] backdrop-blur-xl"
+          >
+            {react && (
+              <form
+                action={react.action}
+                className="mb-1.5 flex justify-between gap-0.5 border-b border-white/10 px-1 pb-2"
+              >
+                {fields}
+                {REACTIONS.map((r) => {
+                  const isMine = react.mine === r.key;
+                  return (
+                    <button
+                      key={r.key}
+                      type="submit"
+                      name="reaction"
+                      value={isMine ? "" : r.key}
+                      role="menuitemradio"
+                      aria-checked={isMine}
+                      aria-label={isMine ? `${r.label} (yours: remove)` : r.label}
+                      className={`flex size-9 items-center justify-center rounded-lg text-lg focus:outline-2 focus:outline-accent ${
+                        isMine ? "bg-accent/20" : "hover:bg-white/10"
+                      }`}
+                    >
+                      <span aria-hidden>{r.emoji}</span>
+                    </button>
+                  );
+                })}
+              </form>
+            )}
+            {edit && (
+              <button
+                type="button"
+                role="menuitem"
+                className={itemClass}
+                onClick={() => {
+                  setMenu(null);
+                  setEditing(true);
+                }}
+              >
+                Edit
               </button>
-            </form>
-          )}
-        </div>
-      )}
+            )}
+            {remove && (
+              <form
+                action={remove.action}
+                onSubmit={(e) => {
+                  if (!window.confirm(remove.confirm)) e.preventDefault();
+                }}
+              >
+                {fields}
+                <button type="submit" role="menuitem" className={`${itemClass} text-[#ff9a9a]`}>
+                  Delete
+                </button>
+              </form>
+            )}
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }

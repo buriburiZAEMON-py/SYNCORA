@@ -2,64 +2,42 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { DateTime } from "luxon";
 
-import { SprayMark } from "@/components/app/spray-mark";
+import { GroupBadge } from "@/components/app/group-badge";
 import { Countdown } from "@/components/events/countdown";
-import { isDueSoon } from "@/lib/events/due-soon";
 import { EnablePushCard } from "@/components/pwa/enable-push-card";
 import { OpenSheetButton, Sheet } from "@/components/ui/sheet";
 import { getCurrentUser } from "@/lib/auth/current-user";
-import { buildAgenda } from "@/lib/events/agenda";
-import { groupColor } from "@/lib/groups/colors";
-import { getMyTimezone } from "@/lib/profiles/queries";
-import { uuidSchema } from "@/lib/validation/groups";
+import { isDueSoon } from "@/lib/events/due-soon";
 
 import { CreateGroupForm } from "./create-group-form";
 import { JoinLinkForm } from "./join-link-form";
 
 export const metadata: Metadata = { title: "Your groups · SYNCORA" };
 
-const LEFT_MESSAGES: Record<string, string> = {
-  left: "You left the group.",
-  deleted: "The group was deleted with everything in it.",
+type NextEvent = {
+  id: string;
+  title: string;
+  deadline_at: string;
+  done: number;
+  mine: boolean;
 };
 
-const PLUS = (
-  <svg
-    aria-hidden="true"
-    width="18"
-    height="18"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2.5"
-    strokeLinecap="round"
-  >
-    <path d="M12 5v14M5 12h14" />
-  </svg>
-);
-
 /**
- * Main page (9B clean layouts, owner pick 2026-12-05): "What's due", one agenda of the
- * upcoming deadlines from all your groups, grouped by day, with the groups as filter chips.
- * A new user (no groups) gets "Your crew starts here" with the two ways in and three steps.
- * New group / invite link open in sheets instead of a big form on the page.
+ * Home (glass dock, owner pick D, 2026-12-06): your groups first, as a mosaic of glass tiles.
+ * Each tile shows only that group's next deadline; the group with the most urgent one gets
+ * the big tile. A new user (no groups) gets a welcome line and the two ways in.
  */
-export default async function GroupsPage({ searchParams }: PageProps<"/groups">) {
-  const query = await searchParams;
-  const leftKey = Array.isArray(query.left) ? query.left[0] : query.left;
-  const leftMessage = leftKey ? (LEFT_MESSAGES[leftKey] ?? null) : null;
-  const rawFilter = Array.isArray(query.group) ? query.group[0] : query.group;
+export default async function GroupsPage() {
   const { supabase, user } = await getCurrentUser();
   if (!user) return null;
 
-  const [{ data: memberships }, { data: me }, timezone] = await Promise.all([
+  const [{ data: memberships }, { data: me }] = await Promise.all([
     supabase
       .from("memberships")
       .select("groups(id, name, memberships(count))")
       .eq("user_id", user.id)
       .order("joined_at", { ascending: true }),
     supabase.from("profiles").select("display_name").eq("id", user.id).maybeSingle(),
-    getMyTimezone(supabase, user.id),
   ]);
 
   const groups = (memberships ?? []).flatMap((m) =>
@@ -87,214 +65,161 @@ export default async function GroupsPage({ searchParams }: PageProps<"/groups">)
 
   if (groups.length === 0) {
     return (
-      <section className="mx-auto flex max-w-3xl flex-col items-center gap-6 pt-6 text-center sm:pt-12">
-        {leftMessage && (
-          <p role="status" className="text-sm text-zinc-300">
-            {leftMessage}
-          </p>
-        )}
-        <div aria-hidden="true" className="flex items-center gap-3">
-          <span className="size-11 rounded-full border-2 border-dashed border-white/25" />
-          <SprayMark size={72} />
-          <span className="size-11 rounded-full border-2 border-dashed border-white/25" />
-        </div>
-        <div>
-          {firstName && <p className="font-marker text-xl text-accent">welcome, {firstName}!</p>}
-          <h1 className="mt-1.5 text-3xl font-bold tracking-tight sm:text-4xl">
-            Your crew starts here
-          </h1>
-          <p className="mx-auto mt-3 max-w-md leading-relaxed text-zinc-400">
-            Make a group for your team, class or friends. Add deadlines, and everyone sees who is
-            done.
-          </p>
-        </div>
-        <div className="flex flex-wrap justify-center gap-3">
-          <OpenSheetButton target="new-group" className="btn btn-primary min-h-12 px-6 text-[15px]">
+      <section className="mx-auto flex min-h-[calc(100dvh-13rem)] max-w-4xl flex-col items-center justify-center text-center">
+        {firstName && <p className="font-marker text-2xl text-spray">welcome, {firstName}!</p>}
+        <h1 className="mt-3 text-4xl leading-[1.1] font-bold tracking-tight sm:text-6xl">
+          Your crew, your deadlines,
+          <br className="max-sm:hidden" /> always in <span className="text-spray">SYNC</span>
+        </h1>
+        <div className="mt-9 flex flex-wrap justify-center gap-3">
+          <OpenSheetButton target="new-group" className="btn btn-primary min-h-13 px-8 text-[15px]">
             Create a group
           </OpenSheetButton>
-          <OpenSheetButton target="join-group" className="btn min-h-12 px-6 text-[15px]">
+          <OpenSheetButton
+            target="join-group"
+            className="btn min-h-13 bg-white/[0.04] px-7 text-[15px]"
+          >
             I have an invite link
           </OpenSheetButton>
         </div>
-        <ol className="mt-4 grid w-full gap-6 text-left sm:grid-cols-3">
-          {[
-            ["Create a group", "Give it a name. That's it."],
-            ["Share the invite link", "Friends join in one tap."],
-            ["Add a deadline", "Reminders and ticks do the rest."],
-          ].map(([title, text], i) => (
-            <li key={title} className="border-t border-white/10 pt-3.5">
-              <span className="font-bold text-accent">{i + 1}</span>
-              <p className="font-bold">{title}</p>
-              <p className="text-[13px] text-zinc-400">{text}</p>
-            </li>
-          ))}
-        </ol>
         {sheets}
       </section>
     );
   }
 
-  const filter = groups.find((g) => g.id === rawFilter && uuidSchema.safeParse(rawFilter).success);
-  const shownIds = filter ? [filter.id] : groups.map((g) => g.id);
-  const byId = new Map(groups.map((g) => [g.id, g]));
   const now = DateTime.utc();
   const nowIso = now.toISO() ?? "";
 
-  // RLS: only your groups. Ended events are deleted, so this is everything that is left.
+  // RLS: only your groups. Ended events are deleted, so these are all still ahead.
   const { data: upcoming } = await supabase
     .from("events")
     .select("id, group_id, title, deadline_at, completions(user_id)")
-    .in("group_id", shownIds)
+    .in(
+      "group_id",
+      groups.map((g) => g.id),
+    )
     .gt("deadline_at", nowIso)
     .order("deadline_at", { ascending: true })
     .limit(200);
-  const agenda = buildAgenda(upcoming ?? [], timezone, now);
+
+  const nextByGroup = new Map<string, NextEvent>();
+  for (const e of upcoming ?? []) {
+    if (nextByGroup.has(e.group_id)) continue;
+    nextByGroup.set(e.group_id, {
+      id: e.id,
+      title: e.title,
+      deadline_at: e.deadline_at,
+      done: e.completions.length,
+      mine: e.completions.some((c) => c.user_id === user.id),
+    });
+  }
+
+  // The group whose next deadline comes first gets the big tile; the rest keep join order.
+  const urgent = (upcoming ?? [])[0]?.group_id;
+  const ordered = [
+    ...groups.filter((g) => g.id === urgent),
+    ...groups.filter((g) => g.id !== urgent),
+  ];
 
   return (
-    <section className="mx-auto flex max-w-3xl flex-col gap-6">
+    <section className="flex flex-col gap-7">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           {firstName && (
-            <p className="origin-left -rotate-2 font-marker text-xl text-accent">
-              hey {firstName}!
-            </p>
+            <p className="origin-left -rotate-2 font-marker text-xl text-spray">hey {firstName}!</p>
           )}
-          <h1 className="mt-1 text-4xl font-bold tracking-tight">What&apos;s due</h1>
+          <h1 className="mt-1 text-4xl font-bold tracking-tight sm:text-[2.5rem]">Your groups</h1>
         </div>
-        <OpenSheetButton target="new-group" className="btn btn-primary min-h-12 px-5 text-base">
-          {PLUS}
-          New group
-        </OpenSheetButton>
+        <div className="flex flex-wrap gap-2.5">
+          <OpenSheetButton target="join-group" className="btn bg-white/[0.04] px-5">
+            Join with a link
+          </OpenSheetButton>
+          <OpenSheetButton target="new-group" className="btn btn-primary px-6">
+            New group
+          </OpenSheetButton>
+        </div>
       </div>
 
-      {leftMessage && (
-        <p role="status" className="text-sm text-zinc-300">
-          {leftMessage}
-        </p>
-      )}
-
-      <nav aria-label="Filter by group" className="-mx-1 flex flex-wrap gap-2 px-1">
-        <Chip href="/groups" active={!filter}>
-          All groups
-        </Chip>
-        {groups.map((g) => (
-          <Chip key={g.id} href={`/groups?group=${g.id}`} active={filter?.id === g.id}>
-            <span
-              aria-hidden="true"
-              className="size-2.5 shrink-0 rounded-[3px]"
-              style={{ background: groupColor(g.id) }}
-            />
-            <span className="max-w-48 truncate">{g.name}</span>
-          </Chip>
-        ))}
-      </nav>
-
-      {filter && (
-        <div className="flex flex-wrap items-center justify-between gap-3 border-y border-white/10 py-3">
-          <p className="text-sm text-zinc-400">
-            {filter.memberCount} {filter.memberCount === 1 ? "member" : "members"} ·{" "}
-            {upcoming?.length ?? 0} upcoming
-          </p>
-          <Link href={`/groups/${filter.id}`} className="btn min-h-10 px-4">
-            Open {filter.name} ›
-          </Link>
-        </div>
-      )}
+      <ul className="grid gap-4 sm:grid-cols-2 lg:auto-rows-[12rem] lg:grid-cols-4">
+        {ordered.map((g, i) => {
+          const next = nextByGroup.get(g.id);
+          const big = i === 0 && !!next;
+          const soon = next ? isDueSoon(next.deadline_at, nowIso) : false;
+          const members = `${g.memberCount} ${g.memberCount === 1 ? "member" : "members"}`;
+          return (
+            <li key={g.id} className={big ? "sm:col-span-2 lg:row-span-2" : ""}>
+              <Link
+                href={`/groups/${g.id}`}
+                className={`panel flex h-full flex-col transition-colors hover:border-white/20 ${
+                  big ? "panel-lime min-h-72 rounded-[1.75rem] p-7" : "min-h-44 p-5"
+                }`}
+              >
+                <span className="flex items-center gap-3">
+                  <GroupBadge id={g.id} name={g.name} size={big ? 52 : 38} />
+                  <span className="min-w-0">
+                    <span className={`block truncate font-semibold ${big ? "text-xl" : ""}`}>
+                      {g.name}
+                    </span>
+                    {big && <span className="block text-[13px] text-zinc-400">{members}</span>}
+                  </span>
+                </span>
+                <span className="flex-1" />
+                {!next ? (
+                  <>
+                    <span className="mt-6 text-sm text-zinc-400">No events yet</span>
+                    <span className="mt-1 text-[13px] text-zinc-500">
+                      {g.memberCount === 1 ? "Just you so far" : members}
+                    </span>
+                  </>
+                ) : big ? (
+                  <>
+                    <span className={`eyebrow mt-8 ${soon ? "text-spray" : "text-zinc-400"}`}>
+                      Next
+                    </span>
+                    <span className="mt-2 text-2xl font-semibold break-words">{next.title}</span>
+                    <span className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                      <span
+                        className={`text-3xl font-semibold sm:text-[2.1rem] ${soon ? "text-spray" : "text-white"}`}
+                      >
+                        <Countdown deadline={next.deadline_at} nowIso={nowIso} />
+                      </span>
+                      <span className="text-sm text-zinc-300">
+                        {next.mine ? "✓ You're done · " : ""}
+                        {next.done} of {g.memberCount} done
+                      </span>
+                    </span>
+                    <span aria-hidden="true" className="mt-3 block h-1.5 rounded-full bg-white/8">
+                      <span
+                        className="block h-full rounded-full bg-accent"
+                        style={{
+                          width: `${Math.round((next.done / Math.max(g.memberCount, 1)) * 100)}%`,
+                        }}
+                      />
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <span className="mt-6 truncate text-sm">{next.title}</span>
+                    <span
+                      className={`mt-1 text-[13px] ${next.mine ? "text-accent" : soon ? "font-semibold text-spray" : "text-zinc-400"}`}
+                    >
+                      {next.mine ? (
+                        "✓ You're done"
+                      ) : (
+                        <Countdown deadline={next.deadline_at} nowIso={nowIso} />
+                      )}
+                    </span>
+                  </>
+                )}
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
 
       {/* 7.2 Ask about notifications once reminders matter (you're in a group). */}
       <EnablePushCard />
-
-      {agenda.length === 0 ? (
-        <p className="py-6 text-zinc-400">
-          {filter
-            ? `Nothing due in ${filter.name}. Open the group to add a deadline.`
-            : "Nothing due. Enjoy the quiet, or open a group to add a deadline."}
-        </p>
-      ) : (
-        <div className="flex flex-col">
-          {agenda.map((section, i) => (
-            <section
-              key={section.key}
-              aria-labelledby={`day-${section.key}`}
-              className={i > 0 ? "mt-2 border-t border-white/10 pt-5" : ""}
-            >
-              <div className="flex items-baseline gap-3">
-                <h2 id={`day-${section.key}`} className="text-xl font-bold">
-                  {section.title}
-                </h2>
-                {section.subtitle && (
-                  <span className="text-sm text-zinc-400">{section.subtitle}</span>
-                )}
-              </div>
-              <ul className="flex flex-col divide-y divide-white/[0.07]">
-                {section.items.map(({ item: e, when }) => {
-                  const g = byId.get(e.group_id);
-                  const total = g?.memberCount ?? 1;
-                  const mine = e.completions.some((c) => c.user_id === user.id);
-                  return (
-                    <li key={e.id}>
-                      <Link
-                        href={`/groups/${e.group_id}/events/${e.id}`}
-                        className="-mx-3 grid grid-cols-[3.75rem_minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 rounded-2xl px-3 py-4 transition-colors hover:bg-white/[0.04] sm:grid-cols-[4.5rem_minmax(0,1fr)_7.5rem_5.5rem]"
-                      >
-                        <span className="font-bold tabular-nums">{when}</span>
-                        <span className="min-w-0">
-                          <span className="block truncate font-bold">{e.title}</span>
-                          <span className="mt-0.5 flex items-center gap-1.5 text-[13px] text-zinc-400">
-                            <span
-                              aria-hidden="true"
-                              className="size-2.5 shrink-0 rounded-[3px]"
-                              style={{ background: groupColor(e.group_id) }}
-                            />
-                            <span className="truncate">
-                              {g?.name ?? "Group"} · {e.completions.length} of {total} done
-                            </span>
-                          </span>
-                        </span>
-                        <span
-                          className={`col-start-2 text-[13px] font-semibold sm:col-start-auto ${mine ? "text-zinc-400" : "text-accent"}`}
-                        >
-                          {mine ? "✓ You're done" : "Your turn"}
-                        </span>
-                        <span
-                          className={`col-start-3 row-span-2 row-start-1 text-right font-bold whitespace-nowrap sm:col-start-auto sm:row-span-1 sm:row-start-auto ${isDueSoon(e.deadline_at, nowIso) ? "text-spray" : "text-white"}`}
-                        >
-                          <Countdown deadline={e.deadline_at} nowIso={nowIso} short />
-                        </span>
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-            </section>
-          ))}
-        </div>
-      )}
       {sheets}
     </section>
-  );
-}
-
-function Chip({
-  href,
-  active,
-  children,
-}: {
-  href: string;
-  active: boolean;
-  children: React.ReactNode;
-}) {
-  return (
-    <Link
-      href={href}
-      aria-current={active ? "page" : undefined}
-      className={`inline-flex min-h-10 items-center gap-2 rounded-full border px-4 text-sm transition-colors ${
-        active
-          ? "border-white bg-white font-semibold text-[#141418]"
-          : "border-white/16 text-zinc-300 hover:border-white/35 hover:text-white"
-      }`}
-    >
-      {children}
-    </Link>
   );
 }

@@ -4,19 +4,23 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 const LINK =
-  "inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-semibold transition-colors";
+  "inline-flex min-h-10 items-center gap-2 rounded-full px-4 text-sm font-semibold transition-colors sm:px-5";
 
-/** Groups and Reminders, with the current section highlighted (and announced). */
+/**
+ * The floating pill menu (glass dock, owner pick D): Groups, Reminders and Profile, with the
+ * current page filled white (and announced). Profile is in the avatar menu on small phones.
+ */
 export function MainNav({ unread }: { unread: number }) {
   const pathname = usePathname();
   const onGroups = pathname.startsWith("/groups") || pathname.startsWith("/join");
   const onReminders = pathname.startsWith("/notifications");
+  const onProfile = pathname.startsWith("/profile");
 
   const style = (active: boolean) =>
-    `${LINK} ${active ? "bg-white/12 text-white" : "text-zinc-300 hover:bg-white/6 hover:text-white"}`;
+    `${LINK} ${active ? "bg-zinc-100 text-[#10130a]" : "text-zinc-300 hover:bg-white/8 hover:text-white"}`;
 
   return (
-    <>
+    <div className="flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.06] p-1 backdrop-blur-xl">
       <Link href="/groups" className={style(onGroups)} aria-current={onGroups ? "page" : undefined}>
         Groups
       </Link>
@@ -33,6 +37,13 @@ export function MainNav({ unread }: { unread: number }) {
           </span>
         ) : null}
       </Link>
-    </>
+      <Link
+        href="/profile"
+        className={`${style(onProfile)} max-sm:hidden`}
+        aria-current={onProfile ? "page" : undefined}
+      >
+        Profile
+      </Link>
+    </div>
   );
 }

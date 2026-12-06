@@ -5,7 +5,7 @@ import { AVATAR_KEYS } from "@/lib/profiles/avatars";
 export const DISPLAY_NAME_MAX = 40;
 
 // Control characters, zero-width characters and text-direction overrides.
-const HIDDEN_CHARACTERS = new RegExp(
+export const HIDDEN_CHARACTERS = new RegExp(
   "[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069]",
 );
 
