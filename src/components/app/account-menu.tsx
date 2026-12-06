@@ -3,15 +3,18 @@
 import Link from "next/link";
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 
+import { DELETE_ACCOUNT_SHEET } from "@/components/app/delete-account-sheet";
 import { LogoutButton } from "@/components/pwa/logout-button";
 import { Avatar } from "@/components/ui/avatar";
+import { openSheet } from "@/components/ui/sheet";
 import type { AvatarKey } from "@/lib/profiles/avatars";
 
 const ITEM =
   "flex min-h-11 w-full items-center gap-2.5 rounded-xl px-2.5 text-left text-sm font-semibold transition-colors";
 
 /**
- * The avatar button in the header (9B.2): opens a small menu with Profile and Log out.
+ * The avatar button in the header (9B.2): opens a small menu with Profile, Log out and
+ * Delete account (the only place it is offered; it opens the confirm window).
  * Keyboard: Enter/Space/ArrowDown open it, arrows move, Escape closes and returns focus.
  */
 export function AccountMenu({
@@ -133,6 +136,33 @@ export function AccountMenu({
             </svg>
             Log out
           </LogoutButton>
+          <div className="mt-1.5 border-t border-white/10 pt-1.5">
+            <button
+              type="button"
+              role="menuitem"
+              aria-haspopup="dialog"
+              onClick={() => {
+                setOpen(false);
+                openSheet(DELETE_ACCOUNT_SHEET);
+              }}
+              className={`${ITEM} text-[#ff8a8a] hover:bg-red-500/15 focus:bg-red-500/15`}
+            >
+              <svg
+                aria-hidden="true"
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6" />
+              </svg>
+              Delete account
+            </button>
+          </div>
         </div>
       ) : null}
     </div>

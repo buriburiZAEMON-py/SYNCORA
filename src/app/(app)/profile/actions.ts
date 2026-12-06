@@ -5,12 +5,9 @@ import { redirect } from "next/navigation";
 
 import { GENERIC_ERROR, RATE_LIMITED, SIGNED_OUT, type ActionResult } from "@/lib/actions";
 import { getCurrentUser } from "@/lib/auth/current-user";
-import { deleteCalendar } from "@/lib/google/calendar-api";
+import { disconnectGoogleFor } from "@/lib/google/disconnect";
 import { requestGoogleCalendarSync } from "@/lib/google/notify";
-import { revokeToken } from "@/lib/google/oauth";
-import { accessTokenFor } from "@/lib/google/sync";
 import { generateFeedToken } from "@/lib/ics/feed-token";
-import { createAdminClient } from "@/lib/supabase/admin";
 import { deviceIdSchema, deviceToggleSchema } from "@/lib/notify/subscription";
 import { digestSettingsSchema } from "@/lib/validation/digest";
 import { profileSchema } from "@/lib/validation/profile";
@@ -88,22 +85,7 @@ export async function disconnectGoogleCalendar(): Promise<void> {
   const { user } = await getCurrentUser();
   if (!user) redirect("/login");
 
-  const admin = createAdminClient();
-  const { data: link } = await admin
-    .from("google_calendar_links")
-    .select("calendar_id, refresh_token_encrypted")
-    .eq("user_id", user.id)
-    .maybeSingle();
-  if (link) {
-    try {
-      const accessToken = await accessTokenFor(user.id, link.refresh_token_encrypted);
-      if (link.calendar_id) await deleteCalendar(accessToken, link.calendar_id).catch(() => {});
-      await revokeToken(accessToken);
-    } catch {
-      // Access already gone or Google unreachable: nothing more to clean up on Google's side.
-    }
-    await admin.from("google_calendar_links").delete().eq("user_id", user.id);
-  }
+  await disconnectGoogleFor(user.id);
   revalidatePath("/profile");
   redirect("/profile?calendar=disconnected");
 }
