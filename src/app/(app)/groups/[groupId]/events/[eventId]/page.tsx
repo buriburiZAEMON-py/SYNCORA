@@ -191,7 +191,6 @@ export default async function EventPage({
   const ringDone = status.total === 0 ? 0 : (status.doneCount / status.total) * ringLength;
   // Up to 5 faces for the summary: people who are done first.
   const whoFaces = [...status.rows].sort((a, b) => Number(b.done) - Number(a.done)).slice(0, 5);
-  const reminderSummary = chosenRules.map((r) => formatOffset(r.offset_minutes)).join(" · ");
 
   return (
     <section className="flex flex-col gap-4">
@@ -205,6 +204,35 @@ export default async function EventPage({
 
       {/* Glass dock (owner pick D): the event card on the left, the updates on the right;
           both columns start on the same line. */}
+      {/* Messages sit above both columns, so they never push one column down. */}
+      {errorKey === "forbidden" && (
+        <p
+          role="alert"
+          className="rounded-2xl border border-amber-300/40 bg-amber-300/10 px-4 py-3 text-sm text-amber-100"
+        >
+          Only the event&apos;s creator and group admins can change this event.
+        </p>
+      )}
+      {myNudges.length > 0 && (
+        <p
+          role="status"
+          className="flex flex-wrap items-center gap-2.5 rounded-2xl border border-spray/40 bg-spray/14 px-4 py-3 text-[15px]"
+        >
+          <span className="font-marker text-[#ff8cc4]">psst!</span>
+          {myNudges[0]?.sender?.display_name || "Someone"} nudged you{" "}
+          {formatRelative(myNudges[0]?.created_at ?? nowIso)}. Mark it done when you&apos;ve
+          finished.
+        </p>
+      )}
+      {(nudgeMessage || snoozeMessage) && (
+        <p
+          role="status"
+          className="rounded-2xl border border-accent/30 bg-accent/10 px-4 py-3 text-sm"
+        >
+          {nudgeMessage ?? snoozeMessage}
+        </p>
+      )}
+
       <div className="grid items-start gap-6 lg:grid-cols-[27.5rem_minmax(0,1fr)]">
         <div className="flex min-w-0 flex-col gap-4">
           <div className="panel relative rounded-[1.75rem] border-white/10! bg-[linear-gradient(160deg,rgb(255_79_163/0.14),rgb(255_255_255/0.03)_55%)]! p-6 sm:p-7">
@@ -294,59 +322,12 @@ export default async function EventPage({
               </div>
             )}
 
-            <div className="mt-4 flex flex-wrap items-start justify-between gap-x-4 gap-y-2 text-[13px] text-zinc-400">
-              {mySnooze ? (
-                <form action={cancelSnooze} className="flex flex-wrap items-center gap-2">
-                  <input type="hidden" name="groupId" value={event.group_id} />
-                  <input type="hidden" name="eventId" value={event.id} />
-                  <span>Snoozed until {formatInZone(mySnooze.until, timezone)}</span>
-                  <button type="submit" className="min-h-9 text-zinc-200 underline">
-                    Cancel snooze
-                  </button>
-                </form>
-              ) : snoozeChoices.length > 0 ? (
-                <OpenSheetButton
-                  target="snooze"
-                  className="flex min-h-9 items-center text-zinc-200 hover:text-white"
-                >
-                  Snooze my reminders
-                </OpenSheetButton>
-              ) : (
-                <span />
-              )}
-              <details className="text-right">
-                <summary className="flex min-h-9 cursor-pointer list-none items-center justify-end [&::-webkit-details-marker]:hidden">
-                  {rules.length === 0
-                    ? "No reminders"
-                    : `Reminders: ${reminderSummary || "escalating"}`}
-                </summary>
-                <ul className="mt-1 flex flex-col gap-1 text-left">
-                  {rules.map((r) => {
-                    const at = reminderTime(event.deadline_at, r.offset_minutes, now);
-                    return (
-                      <li
-                        key={r.offset_minutes}
-                        className={`flex justify-between gap-3 ${at.passed ? "text-zinc-500" : "text-zinc-300"}`}
-                      >
-                        <span>
-                          {formatOffset(r.offset_minutes)}
-                          {r.escalation_level > 0 && (
-                            <span className="ml-1.5 font-semibold text-spray">
-                              {r.escalation_level >= 2 ? "urgent" : "escalation"}
-                            </span>
-                          )}
-                        </span>
-                        <span>{at.passed ? "passed" : formatInZone(at.iso, timezone)}</span>
-                      </li>
-                    );
-                  })}
-                </ul>
-                {escalates && (
-                  <p className="mt-1.5 text-left text-xs">
-                    Escalation reminders only go to people who haven&apos;t marked it done.
-                  </p>
-                )}
-              </details>
+            {/* One quiet button; the reminder times and snooze open in a sheet. */}
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-[13px] text-zinc-400">
+              <OpenSheetButton target="reminders" className="btn min-h-10 px-4 text-sm">
+                Reminders
+              </OpenSheetButton>
+              {mySnooze && <span>Snoozed until {formatInZone(mySnooze.until, timezone)}</span>}
             </div>
           </div>
 
@@ -380,34 +361,6 @@ export default async function EventPage({
         </div>
 
         <div className="flex min-w-0 flex-col gap-4">
-          {errorKey === "forbidden" && (
-            <p
-              role="alert"
-              className="rounded-2xl border border-amber-300/40 bg-amber-300/10 px-4 py-3 text-sm text-amber-100"
-            >
-              Only the event&apos;s creator and group admins can change this event.
-            </p>
-          )}
-          {myNudges.length > 0 && (
-            <p
-              role="status"
-              className="flex flex-wrap items-center gap-2.5 rounded-2xl border border-spray/40 bg-spray/14 px-4 py-3 text-[15px]"
-            >
-              <span className="font-marker text-[#ff8cc4]">psst!</span>
-              {myNudges[0]?.sender?.display_name || "Someone"} nudged you{" "}
-              {formatRelative(myNudges[0]?.created_at ?? nowIso)}. Mark it done when you&apos;ve
-              finished.
-            </p>
-          )}
-          {(nudgeMessage || snoozeMessage) && (
-            <p
-              role="status"
-              className="rounded-2xl border border-accent/30 bg-accent/10 px-4 py-3 text-sm"
-            >
-              {nudgeMessage ?? snoozeMessage}
-            </p>
-          )}
-
           <div className="panel rounded-[1.75rem] p-5 sm:p-6">
             {isPast ? (
               <p className="text-sm text-zinc-400">
@@ -439,29 +392,83 @@ export default async function EventPage({
         </div>
       </div>
 
-      {!mySnooze && snoozeChoices.length > 0 && (
-        <Sheet
-          id="snooze"
-          title="Snooze my reminders"
-          description="Pause your reminders for this event. Nobody else is affected."
-        >
-          <form action={snoozeReminders} className="flex flex-col gap-2.5">
+      <Sheet id="reminders" title="Reminders">
+        {rules.length === 0 ? (
+          <p className="text-sm text-zinc-400">This event has no reminders.</p>
+        ) : (
+          <div className="flex flex-col gap-2">
+            <ul className="flex flex-col gap-2 text-sm">
+              {rules.map((r) => {
+                const at = reminderTime(event.deadline_at, r.offset_minutes, now);
+                return (
+                  <li
+                    key={r.offset_minutes}
+                    className={`flex justify-between gap-3 ${at.passed ? "text-zinc-500" : "text-zinc-300"}`}
+                  >
+                    <span>
+                      {formatOffset(r.offset_minutes)}
+                      {r.escalation_level > 0 && (
+                        <span className="ml-1.5 font-semibold text-spray">
+                          {r.escalation_level >= 2 ? "urgent" : "escalation"}
+                        </span>
+                      )}
+                    </span>
+                    <span>{at.passed ? "passed" : formatInZone(at.iso, timezone)}</span>
+                  </li>
+                );
+              })}
+            </ul>
+            {escalates && (
+              <p className="text-xs text-zinc-400">
+                Escalation reminders only go to people who haven&apos;t marked it done.
+              </p>
+            )}
+          </div>
+        )}
+
+        {mySnooze ? (
+          <form
+            action={cancelSnooze}
+            className="flex flex-col gap-2.5 border-t border-white/10 pt-4"
+          >
             <input type="hidden" name="groupId" value={event.group_id} />
             <input type="hidden" name="eventId" value={event.id} />
-            {snoozeChoices.map((c) => (
-              <button
-                key={c.option}
-                type="submit"
-                name="option"
-                value={c.option}
-                className="btn min-h-12 w-full"
-              >
-                {c.label}
-              </button>
-            ))}
+            <p className="text-sm text-zinc-300">
+              Your reminders are snoozed until {formatInZone(mySnooze.until, timezone)}.
+            </p>
+            <button type="submit" className="btn min-h-11 w-full">
+              Cancel snooze
+            </button>
           </form>
-        </Sheet>
-      )}
+        ) : (
+          snoozeChoices.length > 0 && (
+            <form
+              action={snoozeReminders}
+              className="flex flex-col gap-2.5 border-t border-white/10 pt-4"
+            >
+              <input type="hidden" name="groupId" value={event.group_id} />
+              <input type="hidden" name="eventId" value={event.id} />
+              <p className="eyebrow">Snooze my reminders</p>
+              <p className="-mt-1 text-xs text-zinc-400">
+                Pause your reminders for this event. Nobody else is affected.
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {snoozeChoices.map((c) => (
+                  <button
+                    key={c.option}
+                    type="submit"
+                    name="option"
+                    value={c.option}
+                    className="btn min-h-11 flex-1 px-4"
+                  >
+                    {c.label}
+                  </button>
+                ))}
+              </div>
+            </form>
+          )
+        )}
+      </Sheet>
 
       <Sheet id="who-done" title="Who's done">
         <StatusPanel
