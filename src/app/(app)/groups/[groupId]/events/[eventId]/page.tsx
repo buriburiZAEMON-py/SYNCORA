@@ -305,26 +305,12 @@ export default async function EventPage({
                   </button>
                 </form>
               ) : snoozeChoices.length > 0 ? (
-                <details className="group">
-                  <summary className="flex min-h-9 cursor-pointer list-none items-center text-zinc-200 [&::-webkit-details-marker]:hidden">
-                    Snooze my reminders
-                  </summary>
-                  <form action={snoozeReminders} className="mt-1 flex flex-wrap gap-2">
-                    <input type="hidden" name="groupId" value={event.group_id} />
-                    <input type="hidden" name="eventId" value={event.id} />
-                    {snoozeChoices.map((c) => (
-                      <button
-                        key={c.option}
-                        type="submit"
-                        name="option"
-                        value={c.option}
-                        className="btn min-h-9 bg-black/20 px-3 text-xs"
-                      >
-                        {c.label}
-                      </button>
-                    ))}
-                  </form>
-                </details>
+                <OpenSheetButton
+                  target="snooze"
+                  className="flex min-h-9 items-center text-zinc-200 hover:text-white"
+                >
+                  Snooze my reminders
+                </OpenSheetButton>
               ) : (
                 <span />
               )}
@@ -452,6 +438,30 @@ export default async function EventPage({
           </div>
         </div>
       </div>
+
+      {!mySnooze && snoozeChoices.length > 0 && (
+        <Sheet
+          id="snooze"
+          title="Snooze my reminders"
+          description="Pause your reminders for this event. Nobody else is affected."
+        >
+          <form action={snoozeReminders} className="flex flex-col gap-2.5">
+            <input type="hidden" name="groupId" value={event.group_id} />
+            <input type="hidden" name="eventId" value={event.id} />
+            {snoozeChoices.map((c) => (
+              <button
+                key={c.option}
+                type="submit"
+                name="option"
+                value={c.option}
+                className="btn min-h-12 w-full"
+              >
+                {c.label}
+              </button>
+            ))}
+          </form>
+        </Sheet>
+      )}
 
       <Sheet id="who-done" title="Who's done">
         <StatusPanel
