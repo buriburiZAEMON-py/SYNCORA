@@ -37,7 +37,7 @@ jobs:
   database:
     name: Database migrations and RLS tests (pgTAP)
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -53,6 +53,10 @@ jobs:
         run: npx supabase test db
       - name: Run integration tests (simultaneous invite joins)
         run: npm run test:integration
+      # 10.1: break the risky logic on purpose (timezones, joins, reminders, exactly-once,
+      # permissions) and prove the tests above notice each break. Every change is undone.
+      - name: Deliberate-breakage check (tests must fail when the logic is broken)
+        run: npm run test:mutations
 
   secrets:
     name: Secret scan (gitleaks)
