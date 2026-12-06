@@ -70,7 +70,6 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
             </p>
           )}
           <LoginButton next={next} />
-          <p className={styles.small}>Google login only. No passwords.</p>
         </div>
       </div>
 

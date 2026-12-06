@@ -6,7 +6,6 @@ import { notFound, redirect } from "next/navigation";
 import { Countdown } from "@/components/events/countdown";
 import { EventForm } from "@/components/events/event-form";
 import { EventUpdates, type EventUpdateView } from "@/components/events/event-updates";
-import { TiltCard } from "@/components/events/tilt-card";
 import { LiveGroupRefresh } from "@/components/live-group-refresh";
 import { MoreMenu, type MoreMenuItem } from "@/components/ui/more-menu";
 import { CloseSheetButton, Sheet } from "@/components/ui/sheet";
@@ -204,7 +203,7 @@ export default async function EventPage({
           ‹ {event.groups?.name ?? "Group"}
         </Link>
 
-        <TiltCard className="panel relative rounded-[1.75rem] border-white/10! bg-[linear-gradient(160deg,rgb(255_79_163/0.14),rgb(255_255_255/0.03)_55%)]! p-6 sm:p-7">
+        <div className="panel relative rounded-[1.75rem] border-white/10! bg-[linear-gradient(160deg,rgb(255_79_163/0.14),rgb(255_255_255/0.03)_55%)]! p-6 sm:p-7">
           <div className="flex items-center justify-between gap-3">
             <p className="eyebrow text-zinc-300">
               {[typeLabel, escalates ? "Escalating" : null].filter(Boolean).join(" · ") ||
@@ -352,7 +351,7 @@ export default async function EventPage({
               )}
             </details>
           </div>
-        </TiltCard>
+        </div>
 
         <div id="who" className="panel scroll-mt-6 p-5 sm:p-6">
           <StatusPanel

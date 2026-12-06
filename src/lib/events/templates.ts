@@ -1,7 +1,7 @@
 /**
  * 9.1 Event templates (prd.md F13): pre-fill the create-event form with a title hint, a
- * category and a reminder schedule. Everything stays editable. The keys are the only
- * categories the database accepts (events_category_known).
+ * category and a reminder schedule. Everything stays editable. The database accepts these
+ * keys or a typed-in "custom:<text>" type (events_category_known).
  */
 export const EVENT_CATEGORIES = ["hackathon", "birthday", "exam_week", "meeting"] as const;
 export type EventCategory = (typeof EVENT_CATEGORIES)[number];
@@ -53,8 +53,20 @@ export const EVENT_TEMPLATES: readonly EventTemplate[] = [
   },
 ];
 
+/** A type someone typed in ("Custom" in the form) is stored as "custom:<their text>". */
+export const CUSTOM_CATEGORY_PREFIX = "custom:";
+export const CUSTOM_CATEGORY_MAX = 30;
+
+export function customCategoryText(category: string | null | undefined): string | null {
+  return category?.startsWith(CUSTOM_CATEGORY_PREFIX)
+    ? category.slice(CUSTOM_CATEGORY_PREFIX.length)
+    : null;
+}
+
 export function categoryLabel(category: string | null | undefined): string | null {
-  return EVENT_TEMPLATES.find((t) => t.key === category)?.label ?? null;
+  return (
+    customCategoryText(category) ?? EVENT_TEMPLATES.find((t) => t.key === category)?.label ?? null
+  );
 }
 
 /**

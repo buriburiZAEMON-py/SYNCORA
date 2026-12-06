@@ -69,7 +69,7 @@ export async function leaveGroup(formData: FormData): Promise<void> {
   // 8.3 The group's deadlines leave your Google Calendar.
   await requestGoogleCalendarSync([user.id]);
   revalidatePath("/groups");
-  redirect(`/groups?left=${status === "group_deleted" ? "deleted" : "left"}`);
+  redirect("/groups");
 }
 
 /** The owner hands the group to another member and leaves, in one database transaction. */
@@ -96,7 +96,7 @@ export async function transferOwnershipAndLeave(formData: FormData): Promise<voi
 
   await requestGoogleCalendarSync([user.id]);
   revalidatePath("/groups");
-  redirect("/groups?left=left");
+  redirect("/groups");
 }
 
 /** Only the owner deletes a group, after typing its name. Everything in it is deleted. */
@@ -131,7 +131,7 @@ export async function deleteGroup(formData: FormData): Promise<void> {
 
   await requestGoogleCalendarSync((members ?? []).map((m) => m.user_id));
   revalidatePath("/groups");
-  redirect("/groups?left=deleted");
+  redirect("/groups");
 }
 
 /** 3.5 Remove someone else. Owner removes admins/members; admins remove members. */

@@ -1,7 +1,12 @@
 import { z } from "zod";
 
-import { EVENT_CATEGORIES } from "@/lib/events/templates";
+import {
+  CUSTOM_CATEGORY_MAX,
+  CUSTOM_CATEGORY_PREFIX,
+  EVENT_CATEGORIES,
+} from "@/lib/events/templates";
 import { uuidSchema } from "@/lib/validation/groups";
+import { HIDDEN_CHARACTERS } from "@/lib/validation/profile";
 
 /** Reminder offsets offered in the UI (minutes before the deadline). */
 export const REMINDER_OFFSET_OPTIONS = [10080, 4320, 1440, 120, 60, 15] as const;
@@ -32,17 +37,33 @@ const eventFields = {
       "Pick reminder times from the list.",
     )
     .transform((list) => [...new Set(list)].sort((a, b) => b - a)),
-  // 9.1 Template key, or "" for none.
-  category: z
-    .union([z.enum(EVENT_CATEGORIES), z.literal("")])
+  // 9.1 Template key, "custom" (typed in below), or "" for none.
+  category: z.union([z.enum(EVENT_CATEGORIES), z.literal("custom"), z.literal("")]).default(""),
+  customCategory: z
+    .string()
     .default("")
-    .transform((c) => (c === "" ? null : c)),
+    .transform((s) => s.normalize("NFC").replace(/\s+/g, " ").trim()),
   // 9.2 Checkbox: present ("on") when ticked.
   escalate: z
     .union([z.literal("on"), z.null()])
     .default(null)
     .transform((v) => v === "on"),
 };
+
+/** The stored type: a template key, "custom:<typed text>", or null. */
+export function resolveCategory(
+  category: string,
+  customCategory: string,
+): { ok: true; category: string | null } | { ok: false; message: string } {
+  if (category === "") return { ok: true, category: null };
+  if (category !== "custom") return { ok: true, category };
+  if (customCategory.length === 0) return { ok: false, message: "Type your own event type." };
+  if (customCategory.length > CUSTOM_CATEGORY_MAX)
+    return { ok: false, message: `Types can be at most ${CUSTOM_CATEGORY_MAX} characters.` };
+  if (HIDDEN_CHARACTERS.test(customCategory))
+    return { ok: false, message: "That type has characters we can't show." };
+  return { ok: true, category: CUSTOM_CATEGORY_PREFIX + customCategory };
+}
 
 export const createEventSchema = z.object({ groupId: uuidSchema, ...eventFields });
 

@@ -56,6 +56,37 @@ describe("parseEventForm", () => {
     const r = parseEventForm(form({ ...base, category: "party" }), "UTC", { mode: "create" }, NOW);
     expect(r.ok).toBe(false);
   });
+  it("custom type: stores the typed text, tidied", () => {
+    const r = parseEventForm(
+      form({ ...base, category: "custom", customCategory: "  Lab   report " }),
+      "UTC",
+      { mode: "create" },
+      NOW,
+    );
+    expect(r.ok && r.data.category).toBe("custom:Lab report");
+  });
+  it("custom type: must be typed, at most 30 characters, no hidden characters", () => {
+    const parse = (customCategory: string) =>
+      parseEventForm(
+        form({ ...base, category: "custom", customCategory }),
+        "UTC",
+        { mode: "create" },
+        NOW,
+      );
+    expect(parse("   ").ok).toBe(false);
+    expect(parse("x".repeat(31)).ok).toBe(false);
+    expect(parse("x".repeat(30)).ok).toBe(true);
+    expect(parse("a\u200bb").ok).toBe(false);
+  });
+  it("custom type: ignored when another type is picked", () => {
+    const r = parseEventForm(
+      form({ ...base, category: "meeting", customCategory: "Lab" }),
+      "UTC",
+      { mode: "create" },
+      NOW,
+    );
+    expect(r.ok && r.data.category).toBe("meeting");
+  });
   it("9.2 refuses an odd escalate value", () => {
     const r = parseEventForm(form({ ...base, escalate: "yes" }), "UTC", { mode: "create" }, NOW);
     expect(r.ok).toBe(false);

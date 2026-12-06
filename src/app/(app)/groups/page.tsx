@@ -8,17 +8,11 @@ import { EnablePushCard } from "@/components/pwa/enable-push-card";
 import { OpenSheetButton, Sheet } from "@/components/ui/sheet";
 import { getCurrentUser } from "@/lib/auth/current-user";
 import { isDueSoon } from "@/lib/events/due-soon";
-import { getMyTimezone } from "@/lib/profiles/queries";
 
 import { CreateGroupForm } from "./create-group-form";
 import { JoinLinkForm } from "./join-link-form";
 
 export const metadata: Metadata = { title: "Your groups · SYNCORA" };
-
-const LEFT_MESSAGES: Record<string, string> = {
-  left: "You left the group.",
-  deleted: "The group was deleted with everything in it.",
-};
 
 type NextEvent = {
   id: string;
@@ -31,23 +25,19 @@ type NextEvent = {
 /**
  * Home (glass dock, owner pick D, 2026-12-06): your groups first, as a mosaic of glass tiles.
  * Each tile shows only that group's next deadline; the group with the most urgent one gets
- * the big tile. A new user (no groups) gets three steps and the two ways in.
+ * the big tile. A new user (no groups) gets a welcome line and the two ways in.
  */
-export default async function GroupsPage({ searchParams }: PageProps<"/groups">) {
-  const query = await searchParams;
-  const leftKey = Array.isArray(query.left) ? query.left[0] : query.left;
-  const leftMessage = leftKey ? (LEFT_MESSAGES[leftKey] ?? null) : null;
+export default async function GroupsPage() {
   const { supabase, user } = await getCurrentUser();
   if (!user) return null;
 
-  const [{ data: memberships }, { data: me }, timezone] = await Promise.all([
+  const [{ data: memberships }, { data: me }] = await Promise.all([
     supabase
       .from("memberships")
       .select("groups(id, name, memberships(count))")
       .eq("user_id", user.id)
       .order("joined_at", { ascending: true }),
     supabase.from("profiles").select("display_name").eq("id", user.id).maybeSingle(),
-    getMyTimezone(supabase, user.id),
   ]);
 
   const groups = (memberships ?? []).flatMap((m) =>
@@ -76,36 +66,11 @@ export default async function GroupsPage({ searchParams }: PageProps<"/groups">)
   if (groups.length === 0) {
     return (
       <section className="mx-auto flex max-w-4xl flex-col items-center pt-4 text-center sm:pt-10">
-        {leftMessage && (
-          <p role="status" className="mb-6 text-sm text-zinc-300">
-            {leftMessage}
-          </p>
-        )}
         {firstName && <p className="font-marker text-2xl text-accent">welcome, {firstName}!</p>}
-        <h1 className="mt-2 text-4xl leading-[1.05] font-bold tracking-tight sm:text-5xl">
-          Three steps and your crew
-          <br className="max-sm:hidden" /> never misses a deadline
+        <h1 className="mt-3 text-4xl leading-[1.1] font-bold tracking-tight sm:text-6xl">
+          Your crew, your deadlines,
+          <br className="max-sm:hidden" /> always in <span className="text-spray">SYNC</span>
         </h1>
-        <ol className="mt-10 grid w-full gap-4 text-left sm:grid-cols-3">
-          {[
-            ["Create a group", "Your team, class, flat or family."],
-            ["Add a deadline", "Everyone gets reminded before it's due."],
-            ["Invite your crew", "See who's done at a glance."],
-          ].map(([title, text], i) => (
-            <li key={title} className={`panel p-6 ${i === 0 ? "panel-lime border-accent/35" : ""}`}>
-              <span
-                className={`text-[13px] font-semibold ${i === 0 ? "text-accent" : "text-zinc-400"}`}
-              >
-                Step {i + 1}
-                {i === 0 ? " · now" : ""}
-              </span>
-              <p className={`mt-2.5 text-xl font-semibold ${i === 0 ? "" : "text-zinc-300"}`}>
-                {title}
-              </p>
-              <p className="mt-1.5 text-sm leading-relaxed text-zinc-400">{text}</p>
-            </li>
-          ))}
-        </ol>
         <div className="mt-9 flex flex-wrap justify-center gap-3">
           <OpenSheetButton target="new-group" className="btn btn-primary min-h-13 px-8 text-[15px]">
             Create a group
@@ -155,17 +120,16 @@ export default async function GroupsPage({ searchParams }: PageProps<"/groups">)
     ...groups.filter((g) => g.id === urgent),
     ...groups.filter((g) => g.id !== urgent),
   ];
-  const hour = now.setZone(timezone).hour;
-  const greeting = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
 
   return (
     <section className="flex flex-col gap-7">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-[15px] text-zinc-400">
-            {greeting}
-            {firstName ? `, ${firstName}` : ""}
-          </p>
+          {firstName && (
+            <p className="origin-left -rotate-2 font-marker text-xl text-accent">
+              hey {firstName}!
+            </p>
+          )}
           <h1 className="mt-1 text-4xl font-bold tracking-tight sm:text-[2.5rem]">Your groups</h1>
         </div>
         <div className="flex flex-wrap gap-2.5">
@@ -177,12 +141,6 @@ export default async function GroupsPage({ searchParams }: PageProps<"/groups">)
           </OpenSheetButton>
         </div>
       </div>
-
-      {leftMessage && (
-        <p role="status" className="text-sm text-zinc-300">
-          {leftMessage}
-        </p>
-      )}
 
       <ul className="grid gap-4 sm:grid-cols-2 lg:auto-rows-[12rem] lg:grid-cols-4">
         {ordered.map((g, i) => {

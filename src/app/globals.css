@@ -71,6 +71,10 @@ body {
     border-color: rgb(255 79 163 / 0.28);
     background: linear-gradient(120deg, rgb(255 79 163 / 0.12), rgb(255 255 255 / 0.03) 60%);
   }
+  .sheet-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: rgb(255 255 255 / 0.14) transparent;
+  }
   .eyebrow {
     font-size: 0.75rem;
     font-weight: 600;

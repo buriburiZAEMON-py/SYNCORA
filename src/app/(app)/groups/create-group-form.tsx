@@ -23,7 +23,7 @@ export function CreateGroupForm() {
           name="name"
           required
           maxLength={80}
-          placeholder="Hackathon crew"
+          placeholder="Group name"
           className={inputClass}
         />
       </label>
