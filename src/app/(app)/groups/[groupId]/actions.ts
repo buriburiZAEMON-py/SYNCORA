@@ -9,6 +9,7 @@ import {
   GENERIC_ERROR,
   RATE_LIMITED,
   SIGNED_OUT,
+  isRateLimited,
 } from "@/lib/actions";
 import { getCurrentUser } from "@/lib/auth/current-user";
 import { parseEventForm } from "@/lib/events/form";
@@ -114,6 +115,7 @@ export async function createEvent(
     ...(category ? { p_category: category } : {}),
     p_escalate: escalate,
   });
+  if (isRateLimited(error)) return { ok: false, message: RATE_LIMITED };
   if (error || !eventId) return { ok: false, message: GENERIC_ERROR };
 
   // 6.2 Plan the reminders (ids only).

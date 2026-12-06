@@ -122,6 +122,31 @@ const MUTATIONS = [
       'alter policy "events: members read" on public.events using (public.is_group_member(group_id));',
   },
   {
+    name: "permissions: event updates readable by anyone (through the public API)",
+    area: "permissions",
+    suite: "integration",
+    sql: 'alter policy "event_updates: members read while open" on public.event_updates using (true);',
+    restore:
+      'alter policy "event_updates: members read while open" on public.event_updates using (public.is_group_member(group_id) and public.event_is_open(event_id));',
+  },
+  // ---- 10.2 hardening ----------------------------------------------------------------------
+  {
+    name: "hardening: event writes and done toggles are no longer rate limited",
+    area: "rate limits",
+    suite: "db",
+    fn: "public.limit_client_writes()",
+    from: "and not public.rate_limit_check(",
+    to: "and false and not public.rate_limit_check(",
+  },
+  {
+    name: "hardening: the page policy lets inline scripts run without a nonce",
+    area: "headers",
+    suite: "unit",
+    file: "src/lib/http/csp.ts",
+    from: "      `'nonce-${nonce}'`,\n",
+    to: "      \"'unsafe-inline'\",\n",
+  },
+  {
     name: "permissions: the app lets admins remove other admins",
     area: "permissions",
     suite: "unit",

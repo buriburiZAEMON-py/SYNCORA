@@ -1,0 +1,92 @@
+# SYNCORA security review (milestone 10.2)
+
+- Date: 2026-12-06
+- Scope: the whole app as of `main` after Phase 9B plus this review's fixes: every page, API route and server action, the database (22 tables, 42 RLS policies, every client-callable function), rate limits, input validation, secrets and HTTP security headers.
+- Method: read every route and action, queried the live local database catalog (policies, grants, functions), ran gitleaks over the full history, searched the browser bundle for server-only values, and backed each area with automated tests that run in CI and are shown to fail when the protection is removed (`npm run test:mutations`).
+
+Legend: ✅ passes, 🔧 fixed in this review, 📌 accepted or deferred (with the reason and when it is handled).
+
+## 1. Authorization on every route
+
+### Pages
+
+| Route                                | Who       | Check                                                                                                        |
+| ------------------------------------ | --------- | ------------------------------------------------------------------------------------------------------------ |
+| `/login`                             | public    | ✅ only reads `?error`, `?next` (same-site paths only, `safeNextPath`)                                       |
+| `/`                                  | signed in | ✅ redirects to `/groups`                                                                                    |
+| `/groups`                            | signed in | ✅ proxy + layout `getUser()`; data through RLS                                                              |
+| `/groups/[groupId]`                  | members   | ✅ RLS returns nothing to non-members, page shows 404                                                        |
+| `/groups/[groupId]/events/[eventId]` | members   | ✅ RLS; ended events redirect away                                                                           |
+| `/join/[token]`                      | signed in | ✅ preview via `get_invite_preview` (rate limited, hash only), `no-referrer`, token kept out of request logs |
+| `/notifications`, `/profile`         | signed in | ✅ own rows only (RLS)                                                                                       |
+| `/settings`                          | signed in | ✅ redirects to `/profile` (internal path only, no open redirect)                                            |
+
+Two gates everywhere: the proxy (`src/proxy.ts`) sends signed-out visitors to `/login`, and the `(app)` layout checks `getUser()` again on the server.
+
+### API routes
+
+| Route                                           | Check                                                                                                                                           |
+| ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /auth/callback`                            | ✅ code exchange by Supabase; `next` limited to same-site paths; timezone validated                                                             |
+| `POST/DELETE /api/push`                         | ✅ same-origin check, signed in, 1 KB body, zod; saving through a rate-limited definer function                                                 |
+| `POST /api/snooze`                              | ✅ same-origin, signed in, 1 KB body, zod; database checks the rest (30/h)                                                                      |
+| `GET /api/calendar/[token]`                     | ✅ token format validated; hash lookup; 120/h per caller and 240/h per feed; same answer for unknown/revoked/malformed; token kept out of logs  |
+| `GET /api/google-calendar/connect`, `/callback` | ✅ signed in; OAuth `state` (CSRF) + PKCE in an httpOnly 10-minute cookie; same Google email as the login; token stored encrypted (AES-256-GCM) |
+| `/api/inngest`                                  | ✅ signed by Inngest in production (`INNGEST_SIGNING_KEY`); dev mode refused on a deployment                                                    |
+
+### Server actions (39)
+
+✅ Every action reads the user from the session (`getCurrentUser()`), never from the form; validates input with zod (directly or through `parseEventForm` / shared id schemas); checks the role in code (`lib/groups/permissions.ts`), and the database checks it again (RLS or a `security definer` function that uses only `auth.uid()`). Next.js rejects server-action calls from other origins.
+
+## 2. Row-level security and database functions
+
+- ✅ RLS is enabled on all 22 public tables (checked in the catalog; the behaviour is proven table by table in `19_rls_every_table`).
+- ✅ Signed-out visitors (`anon`) can read nothing and write nothing (`19_rls_every_table`, `non-member-api`).
+- ✅ For every table, a signed-in outsider cannot select, insert, update or delete another group's rows (`19_rls_every_table`, 113 checks; adding a table without covering it makes the test fail).
+- ✅ The same holds through the public API with a real session (`tests/integration/non-member-api.test.ts`, the 10.2 checkpoint test).
+- ✅ Every `security definer` function sets `search_path = ''`, identifies the caller with `auth.uid()` only, and has execute revoked from `public`/`anon`; server-only functions (reminder delivery, cleanup, digests, Google sync helpers) are callable by the service role only.
+- ✅ Writes that need several rows or special rules (joining, roles, leaving, hand-overs, deleting groups and accounts, updates) go only through those functions; direct table writes are limited by policies and column grants.
+- 📌 Eight small helpers are executable by `anon`: pure calculations (`escalation_schedule`, `reminder_offset_label`, …) or trigger functions. They read no data. Accepted.
+
+## 3. Rate limiting
+
+✅ Already limited: sign-in (Supabase Auth), group creation 10/h, invite creation 20/h, invite preview 30/10 min, joining 10/10 min, nudges (1 per person per event per 12 h, 20/h), snoozes 30/h, push devices 60/h, calendar feed creation 10/h and use 120/h, updates 20/h, replies 60/h, reactions 120/h, edits 60/h, account deletion 10/h.
+
+🔧 Fixed: creating/editing/deleting events, marking done/undo and assignments had no limit, yet each one refreshes every group member's page and starts background jobs (reminder planning, Google Calendar sync; Inngest free tier is 50k runs a month). Migration `20261219100000_write_rate_limits` adds database triggers: events 60/h, done toggles 120/h, assignments 120/h per user. Server jobs and cascades (deleting a group or an account) are not counted. The app shows "Too many changes in a short time". Test: `20_write_rate_limits`.
+
+📌 Not limited, by design: saving your own name/avatar/settings, leaving a group, changing roles (owner only), deleting a group (owner only). They affect only your own data or need ownership, and fan out to nobody outside the group.
+
+## 4. Input validation
+
+- ✅ zod on every action and route body; bodies size-capped on JSON routes.
+- ✅ The database re-validates with check constraints (lengths, formats, known values, hidden characters in names and custom event types, https-only push endpoints, in-app link paths).
+- ✅ User text is rendered as text by React (no HTML or Markdown); only http/https links are clickable, with `rel="noopener noreferrer nofollow"`.
+- ✅ The only `dangerouslySetInnerHTML` is a fixed inline script with no user data (the start-up portal), and it now carries the CSP nonce.
+
+## 5. Secrets and the browser
+
+- ✅ gitleaks over the full history: no leaks. Pre-commit hook and CI also run it.
+- ✅ Only `.env.example` files are tracked; `.env.local`, `supabase/.env` and the planning documents are git-ignored.
+- ✅ No server-only value (service role key, VAPID private key, Google client secret, token encryption key) appears in the browser bundle; only the three `NEXT_PUBLIC_` values do, by design.
+- ✅ Server-only modules use `import 'server-only'`; the service-role client is used only in Inngest functions and reviewed server code.
+
+## 6. HTTP security headers
+
+🔧 Fixed: rules.md requires security headers, but only the service worker had a CSP. Now every response sends:
+
+- `Content-Security-Policy` with a fresh nonce per request (`src/proxy.ts`, `src/lib/http/csp.ts`): scripts only from our origin or with the nonce (`'strict-dynamic'`, no `'unsafe-inline'` for scripts, no `eval` in production), network only to our origin and Supabase, `frame-ancestors 'none'`, `object-src 'none'`, `base-uri 'self'`, `form-action 'self'`, `upgrade-insecure-requests` in production.
+- `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: DENY`, `Permissions-Policy` (camera, microphone, geolocation, topics off), and `Strict-Transport-Security` in production.
+
+Verified in the browser: every page and flow (153 browser checks) runs with no CSP violation. Unit test `tests/unit/csp.test.ts`.
+
+📌 `style-src` allows inline styles (React style attributes, fonts). Inline styles can't run code. Accepted.
+
+## 7. Other
+
+- ✅ Logs: tokens in paths (calendar feed, invites) are excluded from request logs; no user text, tokens or push details are logged. Sentry and its scrubbing come in 10.3.
+- 📌 Supabase session cookies are readable by browser JavaScript (standard for `@supabase/ssr`, the browser client needs them). Mitigated by the strict CSP above. Accepted.
+- 📌 Production setup (Phase 12): set `INNGEST_SIGNING_KEY`, enable the before-user-created hook in the hosted dashboard, re-check the auth callback behind Vercel, and confirm HSTS and CSP on the deployed domain.
+
+## Result
+
+All six areas pass. Three fixes were made: security headers with a strict nonce-based CSP, rate limits on event writes, done toggles and assignments, and a friendly message when a limit is hit. Every protection here is covered by tests that run in CI, and `npm run test:mutations` shows each test fails when its protection is removed (15 deliberate breakages).

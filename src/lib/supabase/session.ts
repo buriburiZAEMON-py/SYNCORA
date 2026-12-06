@@ -13,8 +13,10 @@ import type { Database } from "@/lib/supabase/database.types";
  * Pages ALSO check the user on the server (defense in depth): the proxy is the first gate,
  * not the only one.
  */
-export async function updateSession(request: NextRequest) {
-  let response = NextResponse.next({ request });
+export async function updateSession(request: NextRequest, requestHeaders: Headers) {
+  // requestHeaders = the incoming headers plus the CSP nonce (see src/proxy.ts).
+  const next = () => NextResponse.next({ request: { headers: requestHeaders } });
+  let response = next();
 
   const supabase = createServerClient<Database>(
     publicEnv.NEXT_PUBLIC_SUPABASE_URL,
@@ -27,7 +29,8 @@ export async function updateSession(request: NextRequest) {
         setAll(cookiesToSet, headers) {
           // Give the refreshed cookies to the rest of this request AND to the browser.
           for (const { name, value } of cookiesToSet) request.cookies.set(name, value);
-          response = NextResponse.next({ request });
+          requestHeaders.set("cookie", request.cookies.toString());
+          response = next();
           for (const { name, value, options } of cookiesToSet) {
             response.cookies.set(name, value, options);
           }
