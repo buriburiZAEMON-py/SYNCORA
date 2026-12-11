@@ -416,7 +416,12 @@ export function EventUpdates({
       )}
       {updates.length > 0 && (
         <p className="text-xs text-zinc-400">
-          Right-click a message to edit, delete or react to a reply.
+          <span className="pointer-coarse:hidden">
+            Double-click a message to edit, delete or react to a reply.
+          </span>
+          <span className="hidden pointer-coarse:inline">
+            Double-tap a message to edit, delete or react to a reply.
+          </span>
         </p>
       )}
       {/* The post box sits at the bottom, like a chat. */}

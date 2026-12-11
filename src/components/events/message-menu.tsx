@@ -8,8 +8,9 @@ import { REACTIONS } from "@/lib/updates/text";
 type Action = (formData: FormData) => Promise<void>;
 
 /**
- * 9A Options for one update or reply, opened by right-click, a long press (phones) or the
- * keyboard's menu key / Shift+F10 on the focused message. Shows only what the person may do
+ * 9A Options for one update or reply, opened by a double-click (mouse), a double-tap (phones),
+ * right-click (mouse) or the keyboard's menu key / Shift+F10 on the focused message. A long press
+ * on a phone keeps the phone's own behaviour (select and copy text). Shows only what the person may do
  * (the database re-checks everything): reactions (replies), Edit (own), Delete (by role).
  * Nothing to offer: the browser's normal menu stays.
  */
@@ -34,7 +35,9 @@ export function MessageMenu({
   const [editing, setEditing] = useState(false);
   const wrapper = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
-  const press = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Last pointer seen on this message, and the last touch tap (for double-tap detection).
+  const pointer = useRef<string>("mouse");
+  const lastTap = useRef<{ t: number; x: number; y: number } | null>(null);
   const hasOptions = !!(edit || remove || react);
 
   const close = useCallback((refocus: boolean) => {
@@ -78,6 +81,20 @@ export function MessageMenu({
       window.removeEventListener("resize", onScroll);
     };
   }, [menu, close]);
+
+  /** Taps and clicks on links, buttons or fields inside the message keep their own meaning. */
+  function onControl(target: EventTarget) {
+    return (
+      target instanceof Element &&
+      !!target.closest("a, button, input, textarea, select, summary, label")
+    );
+  }
+
+  function openFromPointer(x: number, y: number) {
+    // A double-click also selects the word under the pointer: drop that selection.
+    window.getSelection()?.removeAllRanges();
+    openAt(x, y);
+  }
 
   function onMenuKeyDown(e: React.KeyboardEvent) {
     const items = [...(menuRef.current?.querySelectorAll<HTMLElement>("[role^='menuitem']") ?? [])];
@@ -154,28 +171,41 @@ export function MessageMenu({
       tabIndex={hasOptions ? 0 : undefined}
       aria-label={
         hasOptions
-          ? `${label}. Right-click, long-press or press the menu key for options.`
+          ? `${label}. Double-click, double-tap or press the menu key for options.`
           : undefined
       }
       aria-haspopup={hasOptions ? "menu" : undefined}
       className={
         hasOptions
-          ? "rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent [-webkit-touch-callout:none]"
+          ? "rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent touch-manipulation"
           : undefined
       }
+      onPointerDown={(e) => {
+        pointer.current = e.pointerType;
+      }}
       onContextMenu={(e) => {
-        if (!hasOptions) return;
+        // Right-click with a mouse. On phones this event is a long press: leave it to the phone.
+        if (!hasOptions || pointer.current === "touch") return;
         e.preventDefault();
         openAt(e.clientX, e.clientY);
       }}
-      onPointerDown={(e) => {
-        if (e.pointerType !== "touch" || !hasOptions) return;
-        const { clientX, clientY } = e;
-        press.current = setTimeout(() => openAt(clientX, clientY), 500);
+      onDoubleClick={(e) => {
+        if (!hasOptions || pointer.current === "touch" || onControl(e.target)) return;
+        openFromPointer(e.clientX, e.clientY);
       }}
-      onPointerUp={() => press.current && clearTimeout(press.current)}
-      onPointerMove={() => press.current && clearTimeout(press.current)}
-      onPointerCancel={() => press.current && clearTimeout(press.current)}
+      onPointerUp={(e) => {
+        // Double-tap: two quick taps close together. (Phones don't reliably send dblclick.)
+        if (e.pointerType !== "touch" || !hasOptions || onControl(e.target)) return;
+        const now = e.timeStamp;
+        const prev = lastTap.current;
+        if (prev && now - prev.t < 350 && Math.hypot(e.clientX - prev.x, e.clientY - prev.y) < 30) {
+          lastTap.current = null;
+          e.preventDefault();
+          openFromPointer(e.clientX, e.clientY);
+        } else {
+          lastTap.current = { t: now, x: e.clientX, y: e.clientY };
+        }
+      }}
     >
       {children}
       {/* Rendered on <body>, so a scrolling or blurred box around the message can't clip it. */}
