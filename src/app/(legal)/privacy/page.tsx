@@ -43,8 +43,8 @@ export default function PrivacyPage() {
       <ul>
         <li>No ads, no selling or sharing of your data for marketing, no tracking across sites.</li>
         <li>
-          Cookies are used only to keep you signed in. There are no analytics or advertising
-          cookies.
+          Cookies are used only to keep you signed in and, for a few minutes, while you connect
+          Google Calendar. There are no analytics or advertising cookies.
         </li>
         <li>We never read your e-mail, contacts or other Google data.</li>
       </ul>
@@ -67,8 +67,8 @@ export default function PrivacyPage() {
           titles.
         </li>
         <li>
-          <strong>Sentry</strong> receives error reports so we can fix bugs. Names, e-mail
-          addresses, cookies and messages are removed before a report is sent.
+          <strong>Sentry</strong> receives error reports so we can fix bugs. E-mail addresses,
+          cookies, tokens and message text are removed before a report is sent.
         </li>
         <li>
           <strong>Vercel</strong> hosts the website.
@@ -98,8 +98,8 @@ export default function PrivacyPage() {
         Open the avatar menu, choose <strong>Delete account</strong> and type DELETE. This
         permanently deletes your profile, memberships, done marks, reminders, notifications,
         devices, calendar links (including the SYNCORA calendar in your Google account and our
-        access to it), and your updates, replies and reactions. It also removes the sign-in records
-        that mention your name or e-mail.
+        access to it), and your updates, replies and reactions. Where our hosting provider allows
+        it, the sign-in records that mention your name or e-mail are removed too.
       </p>
       <p>
         Events and nudges you created stay in their groups for the other members, without your name.
