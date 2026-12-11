@@ -1,9 +1,11 @@
 import type { Metadata, Viewport } from "next";
+import { headers } from "next/headers";
 import { Geist_Mono, Permanent_Marker, Space_Grotesk, Syne } from "next/font/google";
 import "./globals.css";
 import { ServiceWorkerRegister } from "@/components/pwa/service-worker-register";
 // Imported here so a missing or invalid env variable stops the app at startup (fail fast).
 import "@/lib/env";
+import { PORTAL_GATE } from "@/lib/intro/portal-gate";
 
 const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
@@ -33,13 +35,21 @@ export const viewport: Viewport = {
   themeColor: "#131317",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  // Every page is rendered per request so each one gets this request's CSP nonce (src/proxy.ts);
+  // a page built ahead of time could not carry it and its scripts would be blocked.
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
   return (
     <html
       suppressHydrationWarning
       lang="en"
       className={`${geistMono.variable} ${syne.variable} ${spaceGrotesk.variable} ${marker.variable} dark h-full antialiased`}
     >
+      <head>
+        {/* Server-rendered once per page load (never re-created in the browser), before the
+            app portal can paint. */}
+        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: PORTAL_GATE }} />
+      </head>
       <body className="min-h-full flex flex-col">
         <ServiceWorkerRegister />
         {children}
