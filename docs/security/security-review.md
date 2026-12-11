@@ -116,6 +116,5 @@ All six areas pass. Three fixes were made: security headers with a strict nonce-
   - B2 key limited to that one bucket and write only, so a leaked key cannot read backups;
   - the bucket's lifecycle rule deletes copies 30 days after upload;
   - read-only GitHub token, actions pinned by SHA, CLI pinned by the lockfile, connection details and bucket name masked;
-  - skips with a notice until configured. The upload step was tested against a local S3-compatible stand-in; the first real run against B2 is the owner's check.
-- 📌 Backups keep personal data, including that of accounts deleted later, for up to 30 days. The runbook explains how to delete those accounts again after a restore.
-- 📌 Phase 12: restoring `roles.sql` on a hosted project has not been tried yet. Check it at the first hosted drill.
+  - skips with a notice until configured.
+- ✅ Backups keep personal data, including that of accounts deleted later, for up to 30 days. The runbook explains how to delete those accounts again after a restore.

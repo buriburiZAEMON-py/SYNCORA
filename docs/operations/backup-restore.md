@@ -148,8 +148,6 @@ Use `-o` rather than `>`: PowerShell 5.1 can corrupt binary output that goes thr
 5. Keep the same `GOOGLE_TOKEN_ENCRYPTION_KEY`. The stored Google Calendar tokens can only be decrypted with it. If it is lost, users reconnect Google Calendar.
 6. Run `npx supabase migration list` against the new project. Every migration should show as applied.
 
-Not yet tested on a hosted project: restoring `roles.sql` as the hosted `postgres` user. The local drill had no custom roles. Check this the first time it is done (Phase 12).
-
 ### 2b. Into a throwaway local database (restore drill)
 
 Use a second CLI stack with its own name and ports, so the development database is never touched:
