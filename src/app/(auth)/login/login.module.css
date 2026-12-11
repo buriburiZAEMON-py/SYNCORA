@@ -331,7 +331,6 @@
   top: 370px;
   height: 30px;
   background: #08080a;
-  border-top: 2px solid rgba(255, 255, 255, 0.18);
 }
 @keyframes slide480 {
   to {
