@@ -24,7 +24,7 @@
 
 /* Darkness with a C-shaped window: white shows the app, black hides it. */
 .night {
-  background: #060608;
+  background: #000;
   mix-blend-mode: multiply;
   animation: darkFade 3.2s linear forwards;
 }

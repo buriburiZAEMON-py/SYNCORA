@@ -12,7 +12,7 @@ import { LoginButton } from "./login-button";
 import { StreetScene } from "./street-scene";
 
 export const metadata: Metadata = { title: "Log in · SYNCORA" };
-export const viewport: Viewport = { themeColor: "#131317" };
+export const viewport: Viewport = { themeColor: "#000000" };
 
 const ERROR_MESSAGES = {
   signups_closed: "New signups are closed right now. Existing accounts can still log in.",
@@ -43,8 +43,6 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
 
   return (
     <main className={styles.page}>
-      <div className={`${styles.glow} ${styles.glowLime}`} aria-hidden="true" />
-      <div className={`${styles.glow} ${styles.glowPink}`} aria-hidden="true" />
       <div className={styles.grain} aria-hidden="true" />
 
       <StreetScene />

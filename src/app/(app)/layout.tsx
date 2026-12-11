@@ -13,7 +13,7 @@ import { deleteAccount, signOut } from "./actions";
 
 /**
  * Shell for every signed-in screen (9B.2 look A): glossy header with Groups, Reminders and
- * the avatar menu, the night background with its two soft glows, and the C portal on app
+ * the avatar menu, the pure black background, and the C portal on app
  * start. Checks the user on the server even though the proxy already did: two gates, so one
  * bug can't expose a page.
  */
@@ -37,13 +37,8 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
   const name = profile?.display_name.trim() || "You";
 
   return (
-    <div className="relative isolate flex min-h-dvh flex-1 flex-col overflow-x-clip bg-[#0a0a0d]">
+    <div className="relative isolate flex min-h-dvh flex-1 flex-col overflow-x-clip bg-black">
       <AppPortal />
-      {/* Glass dock (owner pick D): a lime glow top-left and a pink one bottom-right. */}
-      <div aria-hidden="true" className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
-        <div className="absolute -top-56 -left-48 size-[44rem] rounded-full bg-accent opacity-[.10] blur-[140px]" />
-        <div className="absolute -right-48 -bottom-56 size-[44rem] rounded-full bg-spray opacity-[.10] blur-[140px]" />
-      </div>
 
       {/* Full width: logo at the far left, avatar at the far right, the menu in the exact
           centre (two equal 1fr side columns keep it centred whatever their contents). */}
