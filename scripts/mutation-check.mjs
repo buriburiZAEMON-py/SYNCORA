@@ -183,8 +183,8 @@ const MUTATIONS = [
     area: "rate limiting",
     suite: "db",
     fn: "public.allow_monitoring_report(text)",
-    from: "'monitoring_ip:' || p_client_key, 30, 600)",
-    to: "'monitoring_ip:' || p_client_key, 30000, 600)",
+    from: "'monitoring_sender:' || p_client_key, 5, 86400)",
+    to: "'monitoring_sender:' || p_client_key, 5000, 86400)",
   },
   {
     name: "monitoring: e-mail addresses are sent to Sentry",

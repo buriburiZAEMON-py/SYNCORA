@@ -1,4 +1,4 @@
--- 10.S The error-report relay is rate limited per caller and in total; clients can't call it.
+-- 10.S The error-report relay allows 5 reports per sender per day, plus a total cap; clients can't call it.
 begin;
 select plan(8);
 
@@ -12,13 +12,13 @@ select ok(has_function_privilege('service_role', 'public.allow_monitoring_report
 select is(public.allow_monitoring_report('not-a-hash'), false, 'a malformed caller key is refused');
 select is(public.allow_monitoring_report(null), false, 'a missing caller key is refused');
 
--- 30 reports in 10 minutes from one caller are fine, the 31st is not.
+-- 5 reports a day from one sender are fine, the 6th is not.
 select is(
-  (select count(*)::int from generate_series(1, 30) g
+  (select count(*)::int from generate_series(1, 5) g
      cross join lateral (select public.allow_monitoring_report(repeat('a1', 16)) as ok where g.g is not null) r where r.ok),
-  30, 'one caller can send 30 reports in 10 minutes');
-select is(public.allow_monitoring_report(repeat('a1', 16)), false, 'the 31st report from that caller is refused');
-select is(public.allow_monitoring_report(repeat('b2', 16)), true, 'another caller is not affected');
+  5, 'one sender can send 5 reports a day');
+select is(public.allow_monitoring_report(repeat('a1', 16)), false, 'the 6th report that day is refused');
+select is(public.allow_monitoring_report(repeat('b2', 16)), true, 'another sender is not affected');
 
 select * from finish();
 rollback;

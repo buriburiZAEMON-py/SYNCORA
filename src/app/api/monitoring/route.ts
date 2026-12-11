@@ -4,13 +4,19 @@ import { isSameOrigin } from "@/lib/http/same-origin";
 import { sentryDsn } from "@/lib/monitoring/sentry-options";
 import { clientIp } from "@/lib/ics/feed-token";
 import { logEvent } from "@/lib/monitoring/log";
-import { checkEnvelope, MAX_ENVELOPE_BYTES, reportClientKey } from "@/lib/monitoring/tunnel";
+import { getCurrentUser } from "@/lib/auth/current-user";
+import {
+  checkEnvelope,
+  MAX_ENVELOPE_BYTES,
+  reportSenderKey,
+  secondsUntilUtcMidnight,
+} from "@/lib/monitoring/tunnel";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 /**
  * 10.3 Sentry tunnel: the browser sends error reports here (same origin), and we pass them on
  * to our Sentry project only. Public (errors on /login matter too), same-origin only, size
- * capped, and rate limited per sender and in total (10.S). The reports were already scrubbed in the browser (beforeSend).
+ * capped, and limited to 5 reports per sender per day plus a total cap (10.S). The reports were already scrubbed in the browser (beforeSend).
  */
 function empty(status: number) {
   return new Response(null, { status, headers: { "Cache-Control": "no-store" } });
@@ -33,14 +39,16 @@ export async function POST(request: NextRequest) {
 
   // Spam limit. If the limiter itself can't be reached, the report still goes through:
   // error reports matter most exactly when something is broken.
+  // The sender is the signed-in user, or the IP for signed-out visitors (e.g. on /login).
+  const { user } = await getCurrentUser().catch(() => ({ user: null }));
   const { data: allowed, error } = await createAdminClient().rpc("allow_monitoring_report", {
-    p_client_key: reportClientKey(clientIp(request.headers)),
+    p_client_key: reportSenderKey({ userId: user?.id ?? null, ip: clientIp(request.headers) }),
   });
   if (error) logEvent("warn", "monitoring report limiter unavailable", { code: error.code });
   else if (!allowed)
     return new Response(null, {
       status: 429,
-      headers: { "Cache-Control": "no-store", "Retry-After": "600" },
+      headers: { "Cache-Control": "no-store", "Retry-After": String(secondsUntilUtcMidnight()) },
     });
 
   try {

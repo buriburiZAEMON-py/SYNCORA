@@ -4,7 +4,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { logEvent } from "@/lib/monitoring/log";
 import { scrubBreadcrumb, scrubEvent, scrubText, scrubUrl } from "@/lib/monitoring/scrub";
 import { baseSentryOptions, parseDsn } from "@/lib/monitoring/sentry-options";
-import { checkEnvelope, MAX_ENVELOPE_BYTES, reportClientKey } from "@/lib/monitoring/tunnel";
+import {
+  checkEnvelope,
+  MAX_ENVELOPE_BYTES,
+  reportSenderKey,
+  secondsUntilUtcMidnight,
+} from "@/lib/monitoring/tunnel";
 import { clientKey } from "@/lib/ics/feed-token";
 
 const DSN = "https://abc123publickey@o4501.ingest.de.sentry.io/4508";
@@ -203,15 +208,34 @@ describe("logEvent", () => {
   });
 });
 
-describe("reportClientKey (10.S spam limit for /api/monitoring)", () => {
-  it("is a 32-hex hash that never contains the IP", () => {
-    const key = reportClientKey("203.0.113.7");
-    expect(key).toMatch(/^[0-9a-f]{32}$/);
-    expect(key).not.toContain("203.0.113.7");
+describe("reportSenderKey (10.S: 5 error reports per sender per day)", () => {
+  const ip = "203.0.113.7";
+  const user = "11111111-1111-4111-8111-111111111111";
+  it("is a 32-hex hash that contains neither the IP nor the user id", () => {
+    for (const key of [
+      reportSenderKey({ userId: null, ip }),
+      reportSenderKey({ userId: user, ip }),
+    ]) {
+      expect(key).toMatch(/^[0-9a-f]{32}$/);
+      expect(key).not.toContain(ip);
+      expect(key).not.toContain(user.replaceAll("-", ""));
+    }
   });
-  it("is stable per IP, different between IPs and from the calendar feed key", () => {
-    expect(reportClientKey("203.0.113.7")).toBe(reportClientKey("203.0.113.7"));
-    expect(reportClientKey("203.0.113.7")).not.toBe(reportClientKey("203.0.113.8"));
-    expect(reportClientKey("203.0.113.7")).not.toBe(clientKey("203.0.113.7"));
+  it("counts a signed-in person by account, wherever they are", () => {
+    expect(reportSenderKey({ userId: user, ip })).toBe(
+      reportSenderKey({ userId: user, ip: "198.51.100.9" }),
+    );
+    expect(reportSenderKey({ userId: user, ip })).not.toBe(reportSenderKey({ userId: null, ip }));
+  });
+  it("counts signed-out visitors by IP, separately from the calendar feed key", () => {
+    expect(reportSenderKey({ userId: null, ip })).toBe(reportSenderKey({ userId: null, ip }));
+    expect(reportSenderKey({ userId: null, ip })).not.toBe(
+      reportSenderKey({ userId: null, ip: "203.0.113.8" }),
+    );
+    expect(reportSenderKey({ userId: null, ip })).not.toBe(clientKey(ip));
+  });
+  it("tells the sender when the allowance starts again (next UTC midnight)", () => {
+    expect(secondsUntilUtcMidnight(new Date("2026-12-11T23:59:00Z"))).toBe(60);
+    expect(secondsUntilUtcMidnight(new Date("2026-12-11T00:00:00Z"))).toBe(86400);
   });
 });
