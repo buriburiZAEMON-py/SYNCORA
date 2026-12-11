@@ -171,6 +171,14 @@ const MUTATIONS = [
     to: "perform 1 where false and public.write_reminder_log('failed'",
   },
   {
+    name: "privacy: a deleted account's name and e-mail stay in the login log",
+    area: "account deletion",
+    suite: "db",
+    fn: "public.delete_my_account(text)",
+    from: "delete from auth.audit_log_entries a\n     where ",
+    to: "perform 1 from auth.audit_log_entries a\n     where ",
+  },
+  {
     name: "monitoring: e-mail addresses are sent to Sentry",
     area: "monitoring",
     suite: "unit",

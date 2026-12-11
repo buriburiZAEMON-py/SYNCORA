@@ -12,6 +12,7 @@ export const DEFAULT_AFTER_LOGIN = "/groups";
  * /api/calendar/<token> is polled by calendar apps; the secret token is its only key.
  * /api/monitoring passes browser error reports to Sentry (errors on /login matter too); it is
  * same-origin only and forwards to our own Sentry project only.
+ * /privacy and /terms must be readable before signing up.
  */
 const PUBLIC_PATHS = [
   "/login",
@@ -19,6 +20,8 @@ const PUBLIC_PATHS = [
   "/api/inngest",
   "/api/calendar",
   "/api/monitoring",
+  "/privacy",
+  "/terms",
 ];
 
 export function isPublicPath(pathname: string): boolean {

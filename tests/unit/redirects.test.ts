@@ -35,6 +35,9 @@ describe("isPublicPath", () => {
     expect(isPublicPath("/api/calendar/abc")).toBe(true);
     expect(isPublicPath("/api/calendarx")).toBe(false);
     expect(isPublicPath("/api/push")).toBe(false);
+    expect(isPublicPath("/privacy")).toBe(true);
+    expect(isPublicPath("/terms")).toBe(true);
+    expect(isPublicPath("/privacyx")).toBe(false);
   });
 
   it("protects everything else", () => {
