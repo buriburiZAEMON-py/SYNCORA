@@ -615,7 +615,10 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "calendar_feed_events":
+            "allow_monitoring_report":
+{ Args: { "p_client_key": string }; Returns: boolean
+                           },
+"calendar_feed_events":
 { Args: { "p_user_id": string }; Returns: {
               "deadline_at": string,"description": string,"done": boolean,"event_id": string,"group_id": string,"group_name": string,"ics_sequence": number,"offsets": (number)[],"title": string,"updated_at": string
             }[]

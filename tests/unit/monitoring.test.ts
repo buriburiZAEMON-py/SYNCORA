@@ -4,7 +4,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { logEvent } from "@/lib/monitoring/log";
 import { scrubBreadcrumb, scrubEvent, scrubText, scrubUrl } from "@/lib/monitoring/scrub";
 import { baseSentryOptions, parseDsn } from "@/lib/monitoring/sentry-options";
-import { checkEnvelope, MAX_ENVELOPE_BYTES } from "@/lib/monitoring/tunnel";
+import { checkEnvelope, MAX_ENVELOPE_BYTES, reportClientKey } from "@/lib/monitoring/tunnel";
+import { clientKey } from "@/lib/ics/feed-token";
 
 const DSN = "https://abc123publickey@o4501.ingest.de.sentry.io/4508";
 const UUID = "3f2b8c1e-9a4d-4e2f-8b7c-1d2e3f4a5b6c";
@@ -54,7 +55,7 @@ describe("scrubEvent", () => {
     const event = {
       type: undefined,
       user: { id: UUID, email: "a@b.co", ip_address: "1.2.3.4" },
-      server_name: "krishna-laptop",
+      server_name: "dev-laptop-01",
       extra: { title: "Secret plan" },
       request: {
         method: "POST",
@@ -100,7 +101,14 @@ describe("scrubEvent", () => {
     expect(Object.keys(out.contexts ?? {}).sort()).toEqual(["browser", "os"]);
     expect(out.tags?.path).toBe("/join/[token]");
     // Nothing personal survives anywhere in the event.
-    for (const secret of ["Secret plan", "a@b.co", "1.2.3.4", "sb-auth", "tok123", "krishna"]) {
+    for (const secret of [
+      "Secret plan",
+      "a@b.co",
+      "1.2.3.4",
+      "sb-auth",
+      "tok123",
+      "dev-laptop-01",
+    ]) {
       expect(text).not.toContain(secret);
     }
   });
@@ -192,5 +200,18 @@ describe("logEvent", () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
     logEvent("error", "reminder failed", {});
     expect(error).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("reportClientKey (10.S spam limit for /api/monitoring)", () => {
+  it("is a 32-hex hash that never contains the IP", () => {
+    const key = reportClientKey("203.0.113.7");
+    expect(key).toMatch(/^[0-9a-f]{32}$/);
+    expect(key).not.toContain("203.0.113.7");
+  });
+  it("is stable per IP, different between IPs and from the calendar feed key", () => {
+    expect(reportClientKey("203.0.113.7")).toBe(reportClientKey("203.0.113.7"));
+    expect(reportClientKey("203.0.113.7")).not.toBe(reportClientKey("203.0.113.8"));
+    expect(reportClientKey("203.0.113.7")).not.toBe(clientKey("203.0.113.7"));
   });
 });

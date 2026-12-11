@@ -179,6 +179,14 @@ const MUTATIONS = [
     to: "perform 1 from auth.audit_log_entries a\n     where ",
   },
   {
+    name: "monitoring: the public error-report relay has no spam limit",
+    area: "rate limiting",
+    suite: "db",
+    fn: "public.allow_monitoring_report(text)",
+    from: "'monitoring_ip:' || p_client_key, 30, 600)",
+    to: "'monitoring_ip:' || p_client_key, 30000, 600)",
+  },
+  {
     name: "monitoring: e-mail addresses are sent to Sentry",
     area: "monitoring",
     suite: "unit",

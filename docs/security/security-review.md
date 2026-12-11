@@ -118,3 +118,13 @@ All six areas pass. Three fixes were made: security headers with a strict nonce-
   - read-only GitHub token, actions pinned by SHA, CLI pinned by the lockfile, connection details and bucket name masked;
   - skips with a notice until configured.
 - ✅ Backups keep personal data, including that of accounts deleted later, for up to 30 days. The runbook explains how to delete those accounts again after a restore.
+
+## 10.S Phase 10 security check
+
+- ✅ Secrets: the full Git history passes gitleaks. The only tracked env files are the two `.env.example` files. No backups, keys or private planning files are tracked.
+- ✅ Browser bundle: a production build was searched for every server-only value (service key, VAPID private key, Google client secret, token encryption key). None are present.
+- ✅ Access control: all 23 tables have RLS on, and signed-out visitors have no table access. 736 database tests pass, including the every-table RLS matrix, the restore drill and the deletion sweep. All 19 deliberate breakages are caught, and the 9 tests that attack the API as a non-member pass.
+- 🔧 Fixed: the public error-report relay (`/api/monitoring`) had no spam limit. It now allows 30 reports per 10 minutes per sender (keyed by a hash of the IP, which is never stored) and 300 per hour in total. Extra reports get `429`. If the limiter itself can't be reached, the report still goes through, because error reports matter most when something is broken. Covered by `23_monitoring_report_limit` and a deliberate breakage, and checked live against a local fake Sentry: 30 reports pass, the 31st is refused, other senders are unaffected.
+- ✅ Packages: `npm audit` finds no vulnerabilities, and the lockfile is committed.
+- ✅ Logs and Sentry: log lines carry only ids, counts and short status words, and every text field goes through the scrubber. Sentry events are scrubbed in the browser and on the server, and the backup workflow masks the connection details.
+- 🔧 Fixed: a unit test used a personal first name as its sample computer name. It now uses a neutral one.

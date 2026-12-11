@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+
 import { parseDsn } from "@/lib/monitoring/sentry-options";
 
 /** Browser error envelopes are a few KB; anything bigger is not ours (or is abuse). */
@@ -37,4 +39,9 @@ export function checkEnvelope(body: string, ourDsn: string | undefined): Envelop
     return { ok: false, status: 400 };
   }
   return { ok: true, envelopeUrl: ours.envelopeUrl };
+}
+
+/** 10.S Rate-limit key for an error-report sender: a hash of the IP (the raw IP is never stored). */
+export function reportClientKey(ip: string): string {
+  return createHash("sha256").update(`monitoring:${ip}`, "utf8").digest("hex").slice(0, 32);
 }
