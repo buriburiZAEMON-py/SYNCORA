@@ -99,3 +99,22 @@ All six areas pass. Three fixes were made: security headers with a strict nonce-
 - 🔧 Fixed: Supabase Auth keeps two things that do not cascade from `auth.users`: the login log (`auth.audit_log_entries`, with the person's name and e-mail) and the sign-in hand-off (`auth.flow_state`, which can hold Google provider tokens). `delete_my_account` now deletes both (and stray refresh tokens) in the same transaction; if a platform refuses access to those tables, that step is skipped rather than blocking the deletion. A one-time clean-up removed the entries left by earlier deletions.
 - ✅ Checkpoint test `22_account_deletion_leaves_nothing`: every column that points at a user (found from the foreign keys, so new tables are covered) and a sweep of every row of every table find no trace of the deleted person's id, e-mail or name. Deliberate breakage (login log not cleaned) is caught.
 - 📌 Providers' own platform logs (Supabase, Vercel, Sentry, Inngest) are outside the database; the privacy policy says they may keep short-lived security and system logs.
+
+## 10.5 Backups and environments
+
+- ✅ `npm run db:backup` exports roles, the `public` schema, all `auth` + `public` rows, the migration history, and `extras.sql`.
+- 🔧 Found in the restore drill: a plain dump misses two SYNCORA objects that live in Supabase-managed schemas: the `auth.users` trigger that creates profiles, and the `realtime.messages` policy that limits live updates to group members. The backup now captures both in `extras.sql`, and the restore checks that they exist.
+- 🔧 Found in the restore drill: a fresh Supabase database gives `anon`, `authenticated` and `service_role` full rights on every new table and function in `public`. A dump only re-adds grants and never removes these defaults. Restored naively, every table would be open to signed-out users (99 objects too wide). `npm run db:restore` now resets the default privileges first, then checks that every table, sequence and function has exactly the grantees in the backup. The restore fails otherwise.
+- ✅ Restore refuses the local development database and any non-empty target. It runs in one transaction and checks row counts per table.
+- ✅ Checkpoint drill: the local database was backed up, encrypted with age, decrypted, and restored into a throwaway second Supabase stack.
+  - 51 tables and 2,151 rows identical, 0 permission differences.
+  - Table and function permissions, function bodies, RLS policies and default privileges are identical to the source (compared by fingerprint).
+  - All 728 database tests pass against the restored copy.
+- ✅ Weekly workflow `backup.yml`:
+  - stores backups ONLY in a private Backblaze B2 bucket (owner rule: never on GitHub, no artifacts, not even while testing);
+  - encrypted with age to a public key before upload (the private key never touches GitHub or Backblaze), plain files deleted first, upload refused unless every file is an age file;
+  - B2 key limited to that one bucket and write only, so a leaked key cannot read backups;
+  - the bucket's lifecycle rule deletes copies 30 days after upload;
+  - read-only GitHub token, actions pinned by SHA, CLI pinned by the lockfile, connection details and bucket name masked;
+  - skips with a notice until configured.
+- ✅ Backups keep personal data, including that of accounts deleted later, for up to 30 days. The runbook explains how to delete those accounts again after a restore.

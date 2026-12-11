@@ -50,3 +50,8 @@ gitleaks-report.*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# 10.5 Database backups contain real user data: never commit them.
+/backups/
+*.sql.gpg
+*.age
