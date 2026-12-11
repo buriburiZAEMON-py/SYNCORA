@@ -46,6 +46,9 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
       className={`${geistMono.variable} ${syne.variable} ${spaceGrotesk.variable} ${marker.variable} dark h-full antialiased`}
     >
       <head>
+        {/* The site is dark already: tell the Dark Reader browser extension to leave it alone.
+            Otherwise it rewrites colours before React loads and React reports a hydration error. */}
+        <meta name="darkreader-lock" />
         {/* Server-rendered once per page load (never re-created in the browser), before the
             app portal can paint. */}
         <script nonce={nonce} dangerouslySetInnerHTML={{ __html: PORTAL_GATE }} />
