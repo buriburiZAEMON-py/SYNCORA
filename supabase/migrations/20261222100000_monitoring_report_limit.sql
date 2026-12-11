@@ -1,5 +1,5 @@
 -- 10.S The public error-report relay (/api/monitoring) is rate limited, like every other
--- address that can be called without signing in: 5 reports per sender per day (UTC) and 300
+-- address that can be called without signing in: 5 reports per sender per day (UTC) and 100
 -- per hour in total. The sender key is a 32-hex hash of the signed-in user's id, or of the IP
 -- for signed-out visitors (neither raw value is stored).
 -- Service role only: the route calls it with the server key.
@@ -16,7 +16,7 @@ begin
     return false;
   end if;
   return public.rate_limit_check('monitoring_sender:' || p_client_key, 5, 86400)
-     and public.rate_limit_check('monitoring_all', 300, 3600);
+     and public.rate_limit_check('monitoring_all', 100, 3600);
 end;
 $$;
 

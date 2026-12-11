@@ -187,6 +187,14 @@ const MUTATIONS = [
     to: "'monitoring_sender:' || p_client_key, 5000, 86400)",
   },
   {
+    name: "monitoring: no total cap on error reports from everyone together",
+    area: "rate limiting",
+    suite: "db",
+    fn: "public.allow_monitoring_report(text)",
+    from: "'monitoring_all', 100, 3600)",
+    to: "'monitoring_all', 100000, 3600)",
+  },
+  {
     name: "monitoring: e-mail addresses are sent to Sentry",
     area: "monitoring",
     suite: "unit",
