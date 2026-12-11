@@ -114,6 +114,21 @@
   line-height: 1.5;
   color: #c9c9d3;
 }
+/* 10.4 One small line under the button: the terms and privacy policy. */
+.legal {
+  margin: 2px 0 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: #8a8a96;
+}
+.legal a {
+  color: #b9b9c4;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.legal a:hover {
+  color: #fff;
+}
 .note {
   margin: 0;
   width: 100%;

@@ -92,3 +92,10 @@ Verified in the browser: every page and flow (153 browser checks) runs with no C
 ## Result
 
 All six areas pass. Three fixes were made: security headers with a strict nonce-based CSP, rate limits on event writes, done toggles and assignments, and a friendly message when a limit is hit. Every protection here is covered by tests that run in CI, and `npm run test:mutations` shows each test fails when its protection is removed (15 deliberate breakages).
+
+## 10.4 Privacy basics
+
+- ✅ Privacy policy (`/privacy`) and terms (`/terms`): public pages, linked from the login card, the profile page and the Delete account sheet. No personal contact details in them (questions go to the public project page).
+- 🔧 Fixed: Supabase Auth keeps two things that do not cascade from `auth.users`: the login log (`auth.audit_log_entries`, with the person's name and e-mail) and the sign-in hand-off (`auth.flow_state`, which can hold Google provider tokens). `delete_my_account` now deletes both (and stray refresh tokens) in the same transaction; if a platform refuses access to those tables, that step is skipped rather than blocking the deletion. A one-time clean-up removed the entries left by earlier deletions.
+- ✅ Checkpoint test `22_account_deletion_leaves_nothing`: every column that points at a user (found from the foreign keys, so new tables are covered) and a sweep of every row of every table find no trace of the deleted person's id, e-mail or name. Deliberate breakage (login log not cleaned) is caught.
+- 📌 Providers' own platform logs (Supabase, Vercel, Sentry, Inngest) are outside the database; the privacy policy says they may keep short-lived security and system logs.

@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { safeNextPath } from "@/lib/auth/redirects";
@@ -70,6 +71,10 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
             </p>
           )}
           <LoginButton next={next} />
+          <p className={styles.legal}>
+            By continuing you agree to the <Link href="/terms">Terms</Link> and{" "}
+            <Link href="/privacy">Privacy policy</Link>.
+          </p>
         </div>
       </div>
 

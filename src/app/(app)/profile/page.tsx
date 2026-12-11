@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { CalendarFeedSettings } from "@/components/calendar/calendar-feed-settings";
@@ -321,6 +322,16 @@ export default async function SettingsPage({
           revokeCalendarFeed={revokeCalendarFeed}
         />
       </Sheet>
+
+      <p className="mt-2 text-center text-sm text-white/45">
+        <Link href="/privacy" className="underline underline-offset-2 hover:text-white">
+          Privacy policy
+        </Link>
+        <span aria-hidden="true"> · </span>
+        <Link href="/terms" className="underline underline-offset-2 hover:text-white">
+          Terms of use
+        </Link>
+      </p>
     </section>
   );
 }

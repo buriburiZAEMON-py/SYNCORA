@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState, useId } from "react";
 
 import type { DeleteAccountState } from "@/app/(app)/actions";
@@ -30,6 +31,13 @@ export function DeleteAccountSheet({
           joined first).
         </li>
       </ul>
+      <p className="text-sm text-zinc-400">
+        Details in the{" "}
+        <Link href="/privacy" className="underline underline-offset-2 hover:text-white">
+          privacy policy
+        </Link>
+        .
+      </p>
 
       <form action={formAction} className="flex flex-col gap-3">
         <label htmlFor={inputId} className="text-sm font-semibold">
