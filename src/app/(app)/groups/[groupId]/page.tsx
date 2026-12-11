@@ -319,7 +319,7 @@ export default async function GroupPage({ params, searchParams }: PageProps<"/gr
           </div>
         )}
         {upcomingCount > 0 && (
-          <p className="mt-4 pl-7 text-xs text-zinc-500">Times in {timezone}</p>
+          <p className="mt-4 pl-7 text-xs text-zinc-400">Times in {timezone}</p>
         )}
       </div>
 

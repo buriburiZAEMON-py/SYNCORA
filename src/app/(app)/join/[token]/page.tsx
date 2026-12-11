@@ -7,6 +7,7 @@ import { getCurrentUser } from "@/lib/auth/current-user";
 import { hashInviteToken, inviteTokenSchema } from "@/lib/invites/token";
 
 import { GroupBadge } from "@/components/app/group-badge";
+import { ProblemCard } from "@/components/app/problem-card";
 
 import { joinGroup } from "./actions";
 
@@ -27,15 +28,7 @@ const PROBLEMS: Record<string, { title: string; body: string }> = {
 };
 
 function Problem({ title, body }: { title: string; body: string }) {
-  return (
-    <section className="panel mx-auto mt-6 flex w-full max-w-md flex-col items-center gap-3 p-7 text-center sm:p-9">
-      <h1 className="text-2xl font-bold tracking-tight">{title}</h1>
-      <p className="text-zinc-400">{body}</p>
-      <Link href="/groups" className="btn mt-2 min-h-10 px-4 text-sm">
-        Go to your groups
-      </Link>
-    </section>
-  );
+  return <ProblemCard title={title} body={body} />;
 }
 
 /** 3.4 Invite landing page: shows the group, then a single "Join" button. */

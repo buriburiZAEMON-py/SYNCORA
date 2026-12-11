@@ -173,7 +173,7 @@ export default async function SettingsPage({
           </p>
           <OpenSheetButton
             target="notifications"
-            className="mt-1 self-start text-[13px] text-zinc-300 underline hover:text-white"
+            className="mt-1 -mb-1 inline-flex min-h-7 items-center self-start text-[13px] text-zinc-300 underline hover:text-white"
           >
             {onDevices === 0 ? "Turn on" : "Manage"}
           </OpenSheetButton>
@@ -191,7 +191,7 @@ export default async function SettingsPage({
           </p>
           <OpenSheetButton
             target="summary"
-            className="mt-1 self-start text-[13px] text-zinc-300 underline hover:text-white"
+            className="mt-1 -mb-1 inline-flex min-h-7 items-center self-start text-[13px] text-zinc-300 underline hover:text-white"
           >
             Change
           </OpenSheetButton>
@@ -212,7 +212,7 @@ export default async function SettingsPage({
           <p className="mt-1 text-[13px] text-zinc-400">{calendarDetail}</p>
           <OpenSheetButton
             target="calendar"
-            className="mt-1 self-start text-[13px] text-zinc-300 underline hover:text-white"
+            className="mt-1 -mb-1 inline-flex min-h-7 items-center self-start text-[13px] text-zinc-300 underline hover:text-white"
           >
             Manage
           </OpenSheetButton>
@@ -323,7 +323,7 @@ export default async function SettingsPage({
         />
       </Sheet>
 
-      <p className="mt-2 text-center text-sm text-white/45">
+      <p className="mt-2 text-center text-sm text-zinc-400">
         <Link href="/privacy" className="underline underline-offset-2 hover:text-white">
           Privacy Policy
         </Link>

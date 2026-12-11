@@ -377,7 +377,7 @@ export default async function EventPage({
               View
             </OpenSheetButton>
           </div>
-          <p className="px-1 text-xs text-zinc-500">
+          <p className="px-1 text-xs text-zinc-400">
             Updated {formatRelative(event.updated_at)} · times in {timezone}
           </p>
           {/* Always shown: full width on phones, filling the free space on desktop. */}
@@ -427,7 +427,7 @@ export default async function EventPage({
                 return (
                   <li
                     key={r.offset_minutes}
-                    className={`flex justify-between gap-3 ${at.passed ? "text-zinc-500" : "text-zinc-300"}`}
+                    className={`flex justify-between gap-3 ${at.passed ? "text-zinc-400" : "text-zinc-200"}`}
                   >
                     <span>
                       {formatOffset(r.offset_minutes)}

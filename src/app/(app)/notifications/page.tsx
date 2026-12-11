@@ -185,7 +185,7 @@ export default async function NotificationsPage({
                               {n.body}
                             </span>
                           </span>
-                          <span className="shrink-0 text-[13px] text-zinc-500">
+                          <span className="shrink-0 text-[13px] text-zinc-400">
                             {formatRelative(n.created_at)}
                           </span>
                           <span
