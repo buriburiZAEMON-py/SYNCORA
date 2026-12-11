@@ -1,13 +1,19 @@
 name: Database backup
 
-# 10.5 Weekly export of the production database, encrypted before it leaves the
-# runner. The repository is public, so artifacts can be downloaded by anyone:
-# only age-encrypted files are ever uploaded. Restore: docs/operations/backup-restore.md
+# 10.5 Weekly export of the production database to a PRIVATE Backblaze B2 bucket.
+# Owner rule: backups are never stored on GitHub (no artifacts, no repo files),
+# not even encrypted and not even while testing. The backup is encrypted with age
+# on the runner before upload, and the plain files are deleted.
+# Restore: docs/operations/backup-restore.md
 #
 # Needs (Settings > Secrets and variables > Actions):
-#   secret   BACKUP_DB_URL         Session pooler connection string (IPv4, port 5432)
-#   variable BACKUP_AGE_RECIPIENT  age PUBLIC key (age1...); the private key stays offline
-# Without them the job skips with a notice.
+#   secret   BACKUP_DB_URL          Session pooler connection string (IPv4, port 5432)
+#   secret   B2_KEY_ID              Backblaze application key ID (this bucket only, write only)
+#   secret   B2_APPLICATION_KEY     Backblaze application key
+#   variable B2_BUCKET              private bucket name
+#   variable B2_S3_ENDPOINT         e.g. https://s3.us-west-004.backblazeb2.com
+#   variable BACKUP_AGE_RECIPIENT   age PUBLIC key (age1...); the private key stays offline
+# Without all of them the job skips with a notice.
 
 on:
   schedule:
@@ -23,32 +29,46 @@ concurrency:
 
 jobs:
   backup:
-    name: Export, encrypt and store
+    name: Export, encrypt and store in Backblaze B2
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
       BACKUP_DB_URL: ${{ secrets.BACKUP_DB_URL }}
       AGE_RECIPIENT: ${{ vars.BACKUP_AGE_RECIPIENT }}
+      B2_BUCKET: ${{ vars.B2_BUCKET }}
+      B2_S3_ENDPOINT: ${{ vars.B2_S3_ENDPOINT }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.B2_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.B2_APPLICATION_KEY }}
+      # Backblaze's S3 API does not need the newer default AWS checksums.
+      AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+      AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
     steps:
       - name: Check that backups are configured
         id: config
         run: |
-          if [ -z "$BACKUP_DB_URL" ] || [ -z "$AGE_RECIPIENT" ]; then
-            echo "::notice::Backups are not set up yet (BACKUP_DB_URL secret or BACKUP_AGE_RECIPIENT variable missing). Skipping."
-            echo "enabled=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
+          for name in BACKUP_DB_URL AGE_RECIPIENT B2_BUCKET B2_S3_ENDPOINT AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY; do
+            if [ -z "${!name}" ]; then
+              echo "::notice::Backups are not set up yet ($name is missing). Skipping."
+              echo "enabled=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          done
           case "$AGE_RECIPIENT" in
             age1*) ;;
             *) echo "::error::BACKUP_AGE_RECIPIENT must be an age public key (starts with age1)."; exit 1 ;;
           esac
+          if ! [[ "$B2_S3_ENDPOINT" =~ ^https://s3\.([a-z0-9-]+)\.backblazeb2\.com$ ]]; then
+            echo "::error::B2_S3_ENDPOINT must look like https://s3.<region>.backblazeb2.com"; exit 1
+          fi
+          echo "AWS_DEFAULT_REGION=${BASH_REMATCH[1]}" >> "$GITHUB_ENV"
           echo "enabled=true" >> "$GITHUB_OUTPUT"
 
-      # GitHub masks the whole secret, not its parts. The pooler user name contains
+      # GitHub masks whole secrets, not their parts. The pooler user name contains
       # the project ref and the CLI may print the host, so mask each part too.
       - name: Mask connection details
         if: steps.config.outputs.enabled == 'true'
         run: |
+          echo "::add-mask::$B2_BUCKET"
           node -e '
             const u = new URL(process.env.BACKUP_DB_URL);
             const parts = [u.username, u.password, decodeURIComponent(u.password), u.hostname, ...u.username.split(".")];
@@ -91,13 +111,14 @@ jobs:
           for f in *.age; do
             head -c 21 "$f" | grep -q '^age-encryption.org/v1' || { echo "::error::$f is not an age file."; exit 1; }
           done
-          ls -l
 
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      # AWS CLI is preinstalled on GitHub's Ubuntu runners; B2 speaks the S3 API.
+      - name: Upload to Backblaze B2
         if: steps.config.outputs.enabled == 'true'
-        with:
-          name: database-backup-${{ github.run_number }}
-          path: ${{ runner.temp }}/upload/*.age
-          if-no-files-found: error
-          retention-days: 30
-          compression-level: 0
+        run: |
+          for f in "$RUNNER_TEMP"/upload/*.age; do
+            aws s3 cp "$f" "s3://$B2_BUCKET/syncora/$(basename "$f")" \
+              --endpoint-url "$B2_S3_ENDPOINT" --only-show-errors
+            echo "Uploaded $(basename "$f") ($(stat -c %s "$f") bytes)"
+          done
+          rm -rf "$RUNNER_TEMP/upload"

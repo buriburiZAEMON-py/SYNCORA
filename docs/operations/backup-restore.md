@@ -37,18 +37,24 @@ Rules:
 
 **A backup holds real personal data** (names, e-mails, posts). Never commit it (`/backups/` and `*.age` are gitignored) and never share it unencrypted.
 
-## Weekly encrypted backup (GitHub Actions)
+## Weekly encrypted backup (Backblaze B2)
 
-`.github/workflows/backup.yml` runs every Monday at 03:17 UTC, and on demand from Actions → Database backup → Run workflow. It:
+**Backups are stored only in a private Backblaze B2 bucket. Never on GitHub:** no workflow artifacts and no files in the repository, not even encrypted and not even while testing.
+
+`.github/workflows/backup.yml` runs on GitHub's computers every Monday at 03:17 UTC, and on demand from Actions → Database backup → Run workflow. It:
 
 1. Exports the production database with the Supabase CLI pinned in `package-lock.json`.
-2. Encrypts the folder with [age](https://age-encryption.org) to a public key, then deletes the plain files.
+2. Encrypts the folder with [age](https://age-encryption.org) to your public key, then deletes the plain files.
 3. Refuses to upload anything that is not an age-encrypted file.
-4. Stores it as a workflow artifact for **30 days**.
+4. Uploads it to the private B2 bucket under `syncora/`. The bucket deletes copies older than 30 days by itself.
 
-The repository is public, so anyone can download the artifact. That is why it is encrypted, and why only the public key is stored on GitHub.
+Two locks protect each copy: the bucket is private, and the file inside is encrypted. A copy stays unreadable even if the bucket were ever exposed.
+
+Backblaze B2's free tier: the first 10 GB of storage are free, and a SYNCORA backup is well under 1 MB today. Check Backblaze's current pricing page when you sign up.
 
 ### One-time setup (owner)
+
+**Encryption key**
 
 1. Install age (free): `winget install FiloSottile.age`.
 2. Create a key pair on your own computer, not in the repository folder:
@@ -56,13 +62,43 @@ The repository is public, so anyone can download the artifact. That is why it is
    age-keygen -o "$HOME\syncora-backup-key.txt"
    ```
    It prints `Public key: age1...`. The file holds the **private** key.
-3. Keep the private key file somewhere safe and offline, such as a password manager or a USB stick. **If it is lost, every backup is unreadable. Nobody can recover it.** If it leaks, make a new key pair, replace the variable, and delete old artifacts.
-4. In GitHub: Settings → Secrets and variables → Actions:
-   - **Variables** → `BACKUP_AGE_RECIPIENT` = the `age1...` public key.
-   - **Secrets** → `BACKUP_DB_URL` = the production **Session pooler** connection string (Supabase dashboard → Connect → Session pooler, port 5432), with the database password filled in. GitHub's runners have no IPv6, and the direct connection is IPv6-only, so the pooler is required.
-5. Run the workflow once by hand and check that an artifact appears.
+3. Keep the private key file somewhere safe and offline, such as a password manager or a USB stick. **If it is lost, every backup is unreadable. Nobody can recover it.** If it leaks, make a new key pair, replace the variable, and delete the old backups in B2.
 
-Until both are set, the job does nothing and only leaves a notice.
+**Backblaze B2**
+
+4. Create a free Backblaze account and open **B2 Cloud Storage**.
+5. **Buckets → Create a Bucket:**
+   - a unique name, such as `syncora-backups-<random letters>`;
+   - **Files in Bucket: Private**;
+   - **Default Encryption: Enable**.
+6. On the bucket, open **Lifecycle Settings → Use custom lifecycle rules**:
+   - File path: `syncora/`;
+   - Days till hide: `29`;
+   - Days till delete: `1`.
+
+   Copies are then deleted 30 days after upload (hidden after 29, deleted a day later).
+
+7. Note the bucket's **Endpoint** shown on the bucket list, for example `s3.us-west-004.backblazeb2.com`.
+8. **Application Keys → Add a New Application Key:**
+   - Name: `syncora-backup-upload`;
+   - Allow access to bucket: **only this bucket**;
+   - Type of access: **Write Only**.
+
+   Copy the **keyID** and **applicationKey**: the key is shown only once. With a write-only key, GitHub can add backups but can never read or download them. If the first run fails with "Access Denied", make a new key with **Read and Write** instead.
+
+**GitHub** (Settings → Secrets and variables → Actions)
+
+9. **Secrets:**
+   - `BACKUP_DB_URL`: the production **Session pooler** connection string (Supabase dashboard → Connect → Session pooler, port 5432), with the database password filled in. GitHub's runners have no IPv6, and the direct connection is IPv6-only, so the pooler is required.
+   - `B2_KEY_ID`: the keyID.
+   - `B2_APPLICATION_KEY`: the applicationKey.
+10. **Variables:**
+    - `BACKUP_AGE_RECIPIENT`: the `age1...` public key.
+    - `B2_BUCKET`: the bucket name.
+    - `B2_S3_ENDPOINT`: `https://` followed by the endpoint, for example `https://s3.us-west-004.backblazeb2.com`.
+11. Run the workflow once by hand. Then check in Backblaze (Browse Files → your bucket → `syncora/`) that a `.tar.age` file appeared.
+
+Until everything is set, the job does nothing and only leaves a notice.
 
 ## Making a backup by hand
 
@@ -86,7 +122,7 @@ It needs Docker, or `psql` on the PATH.
 
 ### 1. Get the backup
 
-Download the artifact from Actions → Database backup → the run → Artifacts, and unzip it. Then:
+In Backblaze: Browse Files → your bucket → `syncora/` → download the newest `syncora-db-<time>.tar.age`. Then:
 
 ```powershell
 age -d -i "$HOME\syncora-backup-key.txt" -o backup.tar syncora-db-<time>.tar.age
