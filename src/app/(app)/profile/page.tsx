@@ -325,11 +325,11 @@ export default async function SettingsPage({
 
       <p className="mt-2 text-center text-sm text-white/45">
         <Link href="/privacy" className="underline underline-offset-2 hover:text-white">
-          Privacy policy
+          Privacy Policy
         </Link>
         <span aria-hidden="true"> · </span>
         <Link href="/terms" className="underline underline-offset-2 hover:text-white">
-          Terms of use
+          Terms of Service
         </Link>
       </p>
     </section>

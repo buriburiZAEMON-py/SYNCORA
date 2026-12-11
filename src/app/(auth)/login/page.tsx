@@ -72,8 +72,8 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
           )}
           <LoginButton next={next} />
           <p className={styles.legal}>
-            By continuing you agree to the <Link href="/terms">Terms</Link> and{" "}
-            <Link href="/privacy">Privacy policy</Link>.
+            By continuing you agree to the <Link href="/terms">Terms of Service</Link> and{" "}
+            <Link href="/privacy">Privacy Policy</Link>.
           </p>
         </div>
       </div>

@@ -1,68 +1,83 @@
 import type { Metadata } from "next";
 
-import { LegalPage, PROJECT_URL } from "@/components/legal/legal-page";
+import { LegalPage } from "@/components/legal/legal-page";
 
-export const metadata: Metadata = { title: "Terms of use · SYNCORA" };
+export const metadata: Metadata = { title: "Terms of Service · SYNCORA" };
 
-/** 10.4 Short terms of use. Plain words. */
+/** 10.4 Terms of Service. Formal tone. */
 export default function TermsPage() {
   return (
     <LegalPage
-      title="Terms of use"
-      intro="By signing in to SYNCORA you agree to these terms. They are short on purpose."
-      other={{ href: "/privacy", label: "privacy policy" }}
+      title="Terms of Service"
+      intro="These Terms of Service (“Terms”) govern your access to and use of SYNCORA (the “Service”). By signing in to or using the Service, you agree to be bound by these Terms."
+      other={{ href: "/privacy", label: "Privacy Policy" }}
     >
-      <h2>The service</h2>
-      <ul>
-        <li>SYNCORA is free and non-commercial. There are no paid plans.</li>
-        <li>
-          It runs on free hosting plans, so it can be slow, paused or unavailable at times, and new
-          sign-ups can be closed.
-        </li>
-        <li>
-          Reminders are sent on a best-effort basis. Don&apos;t rely on SYNCORA alone for anything
-          where a missed deadline would cause serious harm.
-        </li>
-        <li>
-          The service is provided as it is, without warranties of any kind. As far as the law
-          allows, we are not liable for losses from using it or from it being unavailable.
-        </li>
-      </ul>
-
-      <h2>Your account</h2>
-      <ul>
-        <li>You sign in with your own Google account and keep it secure.</li>
-        <li>You are responsible for what you post and for the groups you run.</li>
-        <li>You can delete your account at any time from the avatar menu.</li>
-      </ul>
-
-      <h2>Using it fairly</h2>
-      <p>Don&apos;t use SYNCORA to:</p>
-      <ul>
-        <li>post anything illegal, hateful or harassing, or other people&apos;s private data;</li>
-        <li>send spam, or flood groups with invites, nudges or updates;</li>
-        <li>
-          try to get into groups, accounts or data that aren&apos;t yours, or overload the app.
-        </li>
-      </ul>
+      <h2>1. The Service</h2>
       <p>
-        We may remove content or close accounts that break these rules or put other people at risk.
+        SYNCORA is a free, non-commercial service for coordinating shared deadlines within groups.
+        We may modify, suspend or discontinue any part of the Service, and may limit or close new
+        registrations, at any time.
       </p>
 
-      <h2>Your content</h2>
+      <h2>2. Eligibility and accounts</h2>
       <p>
-        What you post stays yours. You let SYNCORA store it and show it to the members of the group
-        you posted it in, only to run the app.
+        You must be at least 13 years old, or the minimum age required in your country, to use the
+        Service. You access the Service through your Google account and are responsible for keeping
+        it secure and for all activity under your account.
       </p>
 
-      <h2>Changes</h2>
+      <h2>3. Acceptable use</h2>
+      <p>You agree not to:</p>
+      <ul>
+        <li>submit content that is unlawful, abusive, hateful, harassing or infringing;</li>
+        <li>share another person&apos;s personal information without their consent;</li>
+        <li>send spam or misuse invitations, nudges or updates;</li>
+        <li>
+          attempt to access accounts, groups or data without authorization, or interfere with the
+          operation or security of the Service.
+        </li>
+      </ul>
+
+      <h2>4. Your content</h2>
       <p>
-        We may update these terms. The date at the top shows the latest version, and using SYNCORA
-        after a change means you accept it. Questions? Open an issue on the{" "}
-        <a href={PROJECT_URL} rel="noopener noreferrer" target="_blank">
-          SYNCORA project page
-        </a>
-        .
+        You retain ownership of the content you submit. You grant us a limited licence to store,
+        process and display that content to the members of the relevant group, solely to operate the
+        Service. You are responsible for the content you submit and for the groups you manage.
+      </p>
+
+      <h2>5. Reminders and availability</h2>
+      <p>
+        Reminders and notifications are provided on a best-effort basis and may be delayed or fail
+        to arrive. The Service should not be relied upon as the sole means of meeting deadlines
+        where a missed deadline could result in significant loss or harm.
+      </p>
+
+      <h2>6. Suspension and termination</h2>
+      <p>
+        We may remove content, or suspend or terminate access, where we reasonably believe these
+        Terms have been breached or where necessary to protect other users or the Service. You may
+        stop using the Service and delete your account at any time.
+      </p>
+
+      <h2>7. Disclaimer</h2>
+      <p>
+        The Service is provided “as is” and “as available”, without warranties of any kind, whether
+        express or implied, including warranties of merchantability, fitness for a particular
+        purpose and non-infringement.
+      </p>
+
+      <h2>8. Limitation of liability</h2>
+      <p>
+        To the fullest extent permitted by law, we shall not be liable for any indirect, incidental,
+        special or consequential damages, or for any loss of data or opportunity, arising from your
+        use of or inability to use the Service.
+      </p>
+
+      <h2>9. Changes to these Terms</h2>
+      <p>
+        We may update these Terms from time to time. The revised Terms take effect when published on
+        this page, as indicated by the date above. Continued use of the Service after that date
+        constitutes acceptance of the revised Terms.
       </p>
     </LegalPage>
   );

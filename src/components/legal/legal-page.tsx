@@ -2,7 +2,6 @@ import Link from "next/link";
 
 /** 10.4 Shared look for the privacy policy and terms: a plain, readable article. */
 export const LEGAL_LAST_UPDATED = "11 December 2026";
-export const PROJECT_URL = "https://github.com/buriburiZAEMON-py/SYNCORA";
 
 export function LegalPage({
   title,

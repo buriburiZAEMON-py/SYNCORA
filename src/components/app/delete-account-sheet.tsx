@@ -34,7 +34,7 @@ export function DeleteAccountSheet({
       <p className="text-sm text-zinc-400">
         Details in the{" "}
         <Link href="/privacy" className="underline underline-offset-2 hover:text-white">
-          privacy policy
+          Privacy Policy
         </Link>
         .
       </p>
