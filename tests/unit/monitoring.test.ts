@@ -4,7 +4,13 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { logEvent } from "@/lib/monitoring/log";
 import { scrubBreadcrumb, scrubEvent, scrubText, scrubUrl } from "@/lib/monitoring/scrub";
 import { baseSentryOptions, parseDsn } from "@/lib/monitoring/sentry-options";
-import { checkEnvelope, MAX_ENVELOPE_BYTES } from "@/lib/monitoring/tunnel";
+import {
+  checkEnvelope,
+  MAX_ENVELOPE_BYTES,
+  reportSenderKey,
+  secondsUntilUtcMidnight,
+} from "@/lib/monitoring/tunnel";
+import { clientKey } from "@/lib/ics/feed-token";
 
 const DSN = "https://abc123publickey@o4501.ingest.de.sentry.io/4508";
 const UUID = "3f2b8c1e-9a4d-4e2f-8b7c-1d2e3f4a5b6c";
@@ -54,7 +60,7 @@ describe("scrubEvent", () => {
     const event = {
       type: undefined,
       user: { id: UUID, email: "a@b.co", ip_address: "1.2.3.4" },
-      server_name: "krishna-laptop",
+      server_name: "dev-laptop-01",
       extra: { title: "Secret plan" },
       request: {
         method: "POST",
@@ -100,7 +106,14 @@ describe("scrubEvent", () => {
     expect(Object.keys(out.contexts ?? {}).sort()).toEqual(["browser", "os"]);
     expect(out.tags?.path).toBe("/join/[token]");
     // Nothing personal survives anywhere in the event.
-    for (const secret of ["Secret plan", "a@b.co", "1.2.3.4", "sb-auth", "tok123", "krishna"]) {
+    for (const secret of [
+      "Secret plan",
+      "a@b.co",
+      "1.2.3.4",
+      "sb-auth",
+      "tok123",
+      "dev-laptop-01",
+    ]) {
       expect(text).not.toContain(secret);
     }
   });
@@ -192,5 +205,37 @@ describe("logEvent", () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
     logEvent("error", "reminder failed", {});
     expect(error).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("reportSenderKey (10.S: 5 error reports per sender per day)", () => {
+  const ip = "203.0.113.7";
+  const user = "11111111-1111-4111-8111-111111111111";
+  it("is a 32-hex hash that contains neither the IP nor the user id", () => {
+    for (const key of [
+      reportSenderKey({ userId: null, ip }),
+      reportSenderKey({ userId: user, ip }),
+    ]) {
+      expect(key).toMatch(/^[0-9a-f]{32}$/);
+      expect(key).not.toContain(ip);
+      expect(key).not.toContain(user.replaceAll("-", ""));
+    }
+  });
+  it("counts a signed-in person by account, wherever they are", () => {
+    expect(reportSenderKey({ userId: user, ip })).toBe(
+      reportSenderKey({ userId: user, ip: "198.51.100.9" }),
+    );
+    expect(reportSenderKey({ userId: user, ip })).not.toBe(reportSenderKey({ userId: null, ip }));
+  });
+  it("counts signed-out visitors by IP, separately from the calendar feed key", () => {
+    expect(reportSenderKey({ userId: null, ip })).toBe(reportSenderKey({ userId: null, ip }));
+    expect(reportSenderKey({ userId: null, ip })).not.toBe(
+      reportSenderKey({ userId: null, ip: "203.0.113.8" }),
+    );
+    expect(reportSenderKey({ userId: null, ip })).not.toBe(clientKey(ip));
+  });
+  it("tells the sender when the allowance starts again (next UTC midnight)", () => {
+    expect(secondsUntilUtcMidnight(new Date("2026-12-11T23:59:00Z"))).toBe(60);
+    expect(secondsUntilUtcMidnight(new Date("2026-12-11T00:00:00Z"))).toBe(86400);
   });
 });
