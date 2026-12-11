@@ -143,6 +143,8 @@ export function AccountMenu({
               aria-haspopup="dialog"
               onClick={() => {
                 setOpen(false);
+                // Closing the sheet returns focus to the menu button, not to this vanished item.
+                button.current?.focus();
                 openSheet(DELETE_ACCOUNT_SHEET);
               }}
               className={`${ITEM} text-[#ff8a8a] hover:bg-red-500/15 focus:bg-red-500/15`}

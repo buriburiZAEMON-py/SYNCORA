@@ -167,7 +167,7 @@ export default async function GroupsPage() {
                 {!next ? (
                   <>
                     <span className="mt-6 text-sm text-zinc-400">No events yet</span>
-                    <span className="mt-1 text-[13px] text-zinc-500">
+                    <span className="mt-1 text-[13px] text-zinc-400">
                       {g.memberCount === 1 ? "Just you so far" : members}
                     </span>
                   </>

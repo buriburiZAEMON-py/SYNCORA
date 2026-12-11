@@ -251,11 +251,14 @@ export function EventUpdates({
                           name="reaction"
                           value={isMine ? "" : r.key}
                           aria-pressed={isMine}
-                          aria-label={`${r.label} (${count})${isMine ? ", your reaction: tap to remove" : ""}`}
                           className={`${pill} ${isMine ? "border-accent/60 bg-accent/15" : "border-white/14 hover:bg-white/8"}`}
                         >
                           <span aria-hidden>{r.emoji}</span>
+                          <span className="sr-only">{r.label}, </span>
                           <span className="text-xs text-zinc-200 tabular-nums">{count}</span>
+                          {isMine && (
+                            <span className="sr-only">, your reaction: tap to remove</span>
+                          )}
                         </button>
                       );
                     })}
@@ -344,14 +347,11 @@ export function EventUpdates({
                               </p>
                             </MessageMenu>
                             {replyCounts.size > 0 && (
-                              <p
-                                className="mt-1 ml-[2.125rem] flex flex-wrap gap-1"
-                                aria-label="Reactions"
-                              >
+                              <p className="mt-1 ml-[2.125rem] flex flex-wrap gap-1">
+                                <span className="sr-only">Reactions: </span>
                                 {REACTIONS.filter((x) => replyCounts.has(x.key)).map((x) => (
                                   <span
                                     key={x.key}
-                                    aria-label={`${x.label} ${replyCounts.get(x.key)}${myReplyReaction === x.key ? " (including you)" : ""}`}
                                     className={`rounded-full border px-2 py-0.5 text-xs ${
                                       myReplyReaction === x.key
                                         ? "border-accent/60 bg-accent/15"
@@ -359,7 +359,11 @@ export function EventUpdates({
                                     }`}
                                   >
                                     <span aria-hidden>{x.emoji}</span>{" "}
+                                    <span className="sr-only">{x.label} </span>
                                     <span className="tabular-nums">{replyCounts.get(x.key)}</span>
+                                    {myReplyReaction === x.key && (
+                                      <span className="sr-only"> (including you)</span>
+                                    )}
                                   </span>
                                 ))}
                               </p>
@@ -411,15 +415,20 @@ export function EventUpdates({
         </ol>
       )}
       {updates.length > 0 && (
-        <p className="text-xs text-zinc-500">
-          Right-click a message to edit, delete or react to a reply.
+        <p className="text-xs text-zinc-400">
+          <span className="pointer-coarse:hidden">
+            Double-click or right-click a message to edit, delete or react to a reply.
+          </span>
+          <span className="hidden pointer-coarse:inline">
+            Double-tap a message to edit, delete or react to a reply.
+          </span>
         </p>
       )}
       {/* The post box sits at the bottom, like a chat. */}
       {canPostUpdate(myRole) && (
         <form
           action={actions.postUpdate}
-          className="flex shrink-0 items-end gap-2 rounded-[26px] border border-accent/30 bg-black/30 py-1.5 pr-1.5 pl-4"
+          className="flex shrink-0 items-end gap-2 rounded-[26px] border border-accent/30 bg-black/30 py-1.5 pr-1.5 pl-4 has-[textarea:focus]:border-accent has-[textarea:focus]:shadow-[0_0_0_3px_rgb(198_255_61/0.25)]"
         >
           <Hidden groupId={groupId} eventId={eventId} />
           <label htmlFor="new-update" className="sr-only">

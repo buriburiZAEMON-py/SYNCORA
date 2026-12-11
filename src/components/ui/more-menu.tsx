@@ -86,8 +86,12 @@ export function MoreMenu({ label, items }: { label: string; items: MoreMenuItem[
               key={item.sheet}
               type="button"
               role="menuitem"
+              aria-haspopup="dialog"
               onClick={() => {
                 setOpen(false);
+                // The sheet gives focus back to whatever had it when it opened: make that the
+                // menu button (this item disappears with the menu).
+                button.current?.focus();
                 openSheet(item.sheet);
               }}
               className={`${ITEM} ${item.danger ? "text-[#ffb3b3]" : "text-zinc-100"}`}
