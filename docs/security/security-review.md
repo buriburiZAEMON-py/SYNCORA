@@ -84,6 +84,8 @@ Verified in the browser: every page and flow (153 browser checks) runs with no C
 ## 7. Other
 
 - ✅ Logs: tokens in paths (calendar feed, invites) are excluded from request logs; no user text, tokens or push details are logged. Sentry and its scrubbing come in 10.3.
+- ✅ 10.3 Sentry: errors only (no tracing, no replay). Every `dataCollection` option is off (user, cookies, headers, bodies, query strings, local variables), and every event and breadcrumb goes through `src/lib/monitoring/scrub.ts` (e-mails, JWTs, keys, invite/calendar tokens, Postgres values, console output removed or masked). Browser reports go through the same-origin `/api/monitoring` tunnel, which only forwards to our own Sentry project, caps the size at 200 KB and refuses other origins. Checked with a local fake Sentry: no personal data or IP addresses arrive.
+- ✅ 10.3 Reminder log: `reminder_log` (ids, times, counts, short status words; service role only, no client access, pruned after 30 days).
 - 📌 Supabase session cookies are readable by browser JavaScript (standard for `@supabase/ssr`, the browser client needs them). Mitigated by the strict CSP above. Accepted.
 - 📌 Production setup (Phase 12): set `INNGEST_SIGNING_KEY`, enable the before-user-created hook in the hosted dashboard, re-check the auth callback behind Vercel, and confirm HSTS and CSP on the deployed domain.
 

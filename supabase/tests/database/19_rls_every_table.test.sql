@@ -9,7 +9,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(113);
+select plan(118);
 
 -- --- Setup (as postgres): B owns GB with C; A is in no group with them ----------------------
 insert into auth.users (id, email, raw_user_meta_data) values
@@ -55,6 +55,8 @@ insert into public.event_update_reactions (update_id, user_id, event_id, group_i
   ('c0000019-0000-0000-0000-00000000000b', '00000000-0000-0000-0000-0000000019c0', 'e0000019-0000-0000-0000-00000000000b', '90000019-0000-0000-0000-00000000000b', 'like');
 insert into public.event_update_reply_reactions (reply_id, user_id, event_id, group_id, reaction) values
   ('d0000019-0000-0000-0000-00000000000b', '00000000-0000-0000-0000-0000000019b0', 'e0000019-0000-0000-0000-00000000000b', '90000019-0000-0000-0000-00000000000b', 'love');
+insert into public.reminder_log (event_id, rule_id, send_at, stage) values
+  ('e0000019-0000-0000-0000-00000000000b', 'a0000019-0000-0000-0000-00000000000b', now() + interval '2 days', 'scheduled');
 insert into public.rate_limits (key, window_start) values
   ('rls_test:00000000-0000-0000-0000-0000000019b0', now());
 
@@ -80,6 +82,7 @@ insert into matrix values
   ('nudges', $$event_id = 'e0000019-0000-0000-0000-00000000000b'$$),
   ('profiles', $$id in ('00000000-0000-0000-0000-0000000019b0', '00000000-0000-0000-0000-0000000019c0')$$),
   ('rate_limits', $$key like '%:00000000-0000-0000-0000-0000000019b0'$$),
+  ('reminder_log', $$event_id = 'e0000019-0000-0000-0000-00000000000b'$$),
   ('reminder_rules', $$event_id = 'e0000019-0000-0000-0000-00000000000b'$$),
   ('reminders', $$event_id = 'e0000019-0000-0000-0000-00000000000b'$$),
   ('snoozes', $$event_id = 'e0000019-0000-0000-0000-00000000000b'$$);

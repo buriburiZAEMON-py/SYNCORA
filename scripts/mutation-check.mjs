@@ -162,6 +162,22 @@ const MUTATIONS = [
     from: "if exists (select 1 from public.memberships m\n              where m.group_id = p_group_id and m.role = 'admin') then",
     to: "if true then",
   },
+  {
+    name: "monitoring: a reminder that failed early leaves no trace in the log",
+    area: "reminder log",
+    suite: "db",
+    fn: "public.fail_reminder_slot_logged(uuid, uuid, timestamp with time zone, integer, text)",
+    from: "perform public.write_reminder_log('failed'",
+    to: "perform 1 where false and public.write_reminder_log('failed'",
+  },
+  {
+    name: "monitoring: e-mail addresses are sent to Sentry",
+    area: "monitoring",
+    suite: "unit",
+    file: "src/lib/monitoring/scrub.ts",
+    from: '.replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/gi, "[email]")',
+    to: '.replace(/(?!)/g, "[email]")',
+  },
 ];
 
 function psql(sql) {
