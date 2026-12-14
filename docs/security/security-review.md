@@ -111,9 +111,9 @@ All six areas pass. Three fixes were made: security headers with a strict nonce-
   - Table and function permissions, function bodies, RLS policies and default privileges are identical to the source (compared by fingerprint).
   - All 728 database tests pass against the restored copy.
 - ✅ Weekly workflow `backup.yml`:
-  - stores backups ONLY in a private Backblaze B2 bucket (owner rule: never on GitHub, no artifacts, not even while testing);
-  - encrypted with age to a public key before upload (the private key never touches GitHub or Backblaze), plain files deleted first, upload refused unless every file is an age file;
-  - B2 key limited to that one bucket and write only, so a leaked key cannot read backups;
+  - stores backups ONLY in a private Tigris bucket (owner rule: never on GitHub, no artifacts, not even while testing);
+  - encrypted with age to a public key before upload (the private key never touches GitHub or Tigris), plain files deleted first, upload refused unless every file is an age file;
+  - storage key limited to that one bucket; a leaked key still cannot decrypt any backup;
   - the bucket's lifecycle rule deletes copies 30 days after upload;
   - read-only GitHub token, actions pinned by SHA, CLI pinned by the lockfile, connection details and bucket name masked;
   - skips with a notice until configured.

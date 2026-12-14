@@ -1,6 +1,6 @@
 name: Database backup
 
-# 10.5 Weekly export of the production database to a PRIVATE Backblaze B2 bucket.
+# 10.5 Weekly export of the production database to a PRIVATE Tigris bucket.
 # Owner rule: backups are never stored on GitHub (no artifacts, no repo files),
 # not even encrypted and not even while testing. The backup is encrypted with age
 # on the runner before upload, and the plain files are deleted.
@@ -8,10 +8,10 @@ name: Database backup
 #
 # Needs (Settings > Secrets and variables > Actions):
 #   secret   BACKUP_DB_URL          Session pooler connection string (IPv4, port 5432)
-#   secret   B2_KEY_ID              Backblaze application key ID (this bucket only, write only)
-#   secret   B2_APPLICATION_KEY     Backblaze application key
-#   variable B2_BUCKET              private bucket name
-#   variable B2_S3_ENDPOINT         e.g. https://s3.us-west-004.backblazeb2.com
+#   secret   BACKUP_S3_KEY_ID       Tigris access key ID (tid_..., this bucket only)
+#   secret   BACKUP_S3_SECRET_KEY   Tigris secret access key (tsec_...)
+#   variable BACKUP_S3_BUCKET       private bucket name
+#   variable BACKUP_S3_ENDPOINT     https://t3.storage.dev
 #   variable BACKUP_AGE_RECIPIENT   age PUBLIC key (age1...); the private key stays offline
 # Without all of them the job skips with a notice.
 
@@ -29,24 +29,26 @@ concurrency:
 
 jobs:
   backup:
-    name: Export, encrypt and store in Backblaze B2
+    name: Export, encrypt and store in Tigris
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
       BACKUP_DB_URL: ${{ secrets.BACKUP_DB_URL }}
       AGE_RECIPIENT: ${{ vars.BACKUP_AGE_RECIPIENT }}
-      B2_BUCKET: ${{ vars.B2_BUCKET }}
-      B2_S3_ENDPOINT: ${{ vars.B2_S3_ENDPOINT }}
-      AWS_ACCESS_KEY_ID: ${{ secrets.B2_KEY_ID }}
-      AWS_SECRET_ACCESS_KEY: ${{ secrets.B2_APPLICATION_KEY }}
-      # Backblaze's S3 API does not need the newer default AWS checksums.
+      BACKUP_S3_BUCKET: ${{ vars.BACKUP_S3_BUCKET }}
+      BACKUP_S3_ENDPOINT: ${{ vars.BACKUP_S3_ENDPOINT }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.BACKUP_S3_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.BACKUP_S3_SECRET_KEY }}
+      # Tigris picks the region itself.
+      AWS_DEFAULT_REGION: auto
+      # S3-compatible storage does not need the newer default AWS checksums.
       AWS_REQUEST_CHECKSUM_CALCULATION: when_required
       AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
     steps:
       - name: Check that backups are configured
         id: config
         run: |
-          for name in BACKUP_DB_URL AGE_RECIPIENT B2_BUCKET B2_S3_ENDPOINT AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY; do
+          for name in BACKUP_DB_URL AGE_RECIPIENT BACKUP_S3_BUCKET BACKUP_S3_ENDPOINT AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY; do
             if [ -z "${!name}" ]; then
               echo "::notice::Backups are not set up yet ($name is missing). Skipping."
               echo "enabled=false" >> "$GITHUB_OUTPUT"
@@ -57,10 +59,9 @@ jobs:
             age1*) ;;
             *) echo "::error::BACKUP_AGE_RECIPIENT must be an age public key (starts with age1)."; exit 1 ;;
           esac
-          if ! [[ "$B2_S3_ENDPOINT" =~ ^https://s3\.([a-z0-9-]+)\.backblazeb2\.com$ ]]; then
-            echo "::error::B2_S3_ENDPOINT must look like https://s3.<region>.backblazeb2.com"; exit 1
+          if [ "$BACKUP_S3_ENDPOINT" != "https://t3.storage.dev" ]; then
+            echo "::error::BACKUP_S3_ENDPOINT must be https://t3.storage.dev"; exit 1
           fi
-          echo "AWS_DEFAULT_REGION=${BASH_REMATCH[1]}" >> "$GITHUB_ENV"
           echo "enabled=true" >> "$GITHUB_OUTPUT"
 
       # GitHub masks whole secrets, not their parts. The pooler user name contains
@@ -68,7 +69,7 @@ jobs:
       - name: Mask connection details
         if: steps.config.outputs.enabled == 'true'
         run: |
-          echo "::add-mask::$B2_BUCKET"
+          echo "::add-mask::$BACKUP_S3_BUCKET"
           node -e '
             const u = new URL(process.env.BACKUP_DB_URL);
             const parts = [u.username, u.password, decodeURIComponent(u.password), u.hostname, ...u.username.split(".")];
@@ -112,13 +113,13 @@ jobs:
             head -c 21 "$f" | grep -q '^age-encryption.org/v1' || { echo "::error::$f is not an age file."; exit 1; }
           done
 
-      # AWS CLI is preinstalled on GitHub's Ubuntu runners; B2 speaks the S3 API.
-      - name: Upload to Backblaze B2
+      # AWS CLI is preinstalled on GitHub's Ubuntu runners; Tigris speaks the S3 API.
+      - name: Upload to Tigris
         if: steps.config.outputs.enabled == 'true'
         run: |
           for f in "$RUNNER_TEMP"/upload/*.age; do
-            aws s3 cp "$f" "s3://$B2_BUCKET/syncora/$(basename "$f")" \
-              --endpoint-url "$B2_S3_ENDPOINT" --only-show-errors
+            aws s3 cp "$f" "s3://$BACKUP_S3_BUCKET/syncora/$(basename "$f")" \
+              --endpoint-url "$BACKUP_S3_ENDPOINT" --only-show-errors
             echo "Uploaded $(basename "$f") ($(stat -c %s "$f") bytes)"
           done
           rm -rf "$RUNNER_TEMP/upload"
